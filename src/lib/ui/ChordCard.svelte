@@ -30,7 +30,7 @@
   const label = $derived(diagramLabel ?? `${pretty} chord diagram`);
 
   function play() {
-    if (shape?.midi) player.play(shape.midi, 15);
+    if (shape?.midi) player.play(shape.midi, 15, { source: shape });
   }
 </script>
 
