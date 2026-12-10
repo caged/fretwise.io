@@ -5,9 +5,9 @@
   import { prettyName } from "../theory.js";
 
   /**
-   * A FeatureCard holding one chord shape: the diagram in the media well with
-   * a play icon in its top-right corner, then eyebrow, title, a description
-   * line and a Positions link.
+   * A FeatureCard holding one chord shape. The media well has a header row,
+   * the card's title on the left and a play icon on the right, over the
+   * diagram. Below come the eyebrow, a description line and a Positions link.
    *
    * `href` links the diagram and adds a "Positions" link; leave it out on the
    * chord's own page. `tone="gold"` marks the one card to look at first.
@@ -44,19 +44,21 @@
 
 <article class="cs-card" class:cs-card--gold={tone === "gold"} class:cs-card--blue={tone === "blue"}>
   <div class="media-wrap">
+    <div class="card-head">
+      <h3 class="cs-card__title head-title">{heading}</h3>
+      {#if shape?.midi}
+        <button type="button" class="play" aria-label="Play {label}" title="Play" onclick={play}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4.4v7.2L12 8z" /></svg>
+        </button>
+      {/if}
+    </div>
     {#if href}
       <a class="cs-card__media chord-media" {href} aria-label="{pretty}, all positions">{@render media()}</a>
     {:else}
       <div class="cs-card__media chord-media">{@render media()}</div>
     {/if}
-    {#if shape?.midi}
-      <button type="button" class="play" aria-label="Play {label}" title="Play" onclick={play}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4.4v7.2L12 8z" /></svg>
-      </button>
-    {/if}
   </div>
-  {#if eyebrow}<p class="cs-card__eyebrow">{eyebrow}</p>{/if}
-  <h3 class="cs-card__title">{heading}</h3>
+  {#if eyebrow}<p class="cs-card__eyebrow eyebrow">{eyebrow}</p>{/if}
   {#if children}<p class="cs-card__desc">{@render children()}</p>{/if}
   {#if href}
     <div class="actions">
@@ -70,10 +72,36 @@
     position: relative;
   }
 
-  .play {
+  /* Header row laid over the top of the media well. It lets clicks through
+     to the diagram link everywhere but the play button. */
+  .card-head {
     position: absolute;
     top: var(--space-3);
+    left: var(--space-4);
     right: var(--space-3);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 40px;
+    pointer-events: none;
+  }
+
+  .head-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .eyebrow {
+    margin-bottom: 0;
+  }
+
+  .play {
+    flex: none;
+    pointer-events: auto;
     display: grid;
     place-items: center;
     width: 40px;
