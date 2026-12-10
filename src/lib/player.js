@@ -1,30 +1,36 @@
-import { delay as pauseFor } from "./utils";
-import { getGuitarNotesHowl } from "./audioResources";
-import { emitNoteOn } from "./noteEvents";
+import { createGuitar } from "./audio/guitar.js";
 
+/**
+ * The app's note player. Notes are synthesised as a plucked steel-string
+ * guitar, so any MIDI note plays, whatever the tuning.
+ *
+ * `player.play(midi, delay)` keeps its old shape: a short delay (15 ms) is a
+ * strum, a long one (280 ms) picks the notes one at a time.
+ *
+ * `player.onNote(fn)` subscribes to note-ons. `fn` gets
+ * `{ midi, index, source, at }` once per note when it is scheduled, where
+ * `at` is the `performance.now()` time the note will sound and `source` is
+ * whatever the caller passed to `play`. It returns an unsubscribe function.
+ */
 export default function player() {
+  const guitar = createGuitar();
+  const listeners = new Set();
+
   function player() {}
 
-  const sound = getGuitarNotesHowl();
-  let loaded = false;
+  player.volume = (vol) => guitar.volume(vol);
+  player.stop = () => guitar.stop();
 
-  sound.on("load", async () => {
-    loaded = true;
-  });
+  player.onNote = (fn) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  };
 
-  player.volume = (vol) => sound.volume(vol);
-
-  // `source` rides along on each note-on event so the view that asked for
-  // the sound can light its own dots (see noteEvents.js).
   player.play = async function (midi, delay = 0, { source } = {}) {
-    if (!loaded) console.error("Sound file not loaded...");
-
-    const notes = [...midi].map(String);
-    for (let index = 0; index < notes.length; index++) {
-      sound.play(notes[index]);
-      emitNoteOn({ midi: Number(notes[index]), index, source });
-      await pauseFor(delay);
-    }
+    guitar.play(midi, {
+      gap: delay,
+      onNote: (note) => listeners.forEach((fn) => fn({ ...note, source })),
+    });
   };
 
   return player;
