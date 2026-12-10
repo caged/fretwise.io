@@ -66,6 +66,13 @@ export const FRET_WINDOW = 4;
  * ```
  */
 export function getChordFingerings(chordName) {
+  // Names that spell a chords-db suffix exactly (C#mmaj7, Ebadd11, C#m/A)
+  // resolve straight to that entry. Tonal can't parse several of the suffixes
+  // chords-db uses, and it reads slash chords as their root-position chord,
+  // so without this the chord index would link to shapes for the wrong chord.
+  const direct = findDbEntry(chordName);
+  if (direct) return direct;
+
   // Parse the chord using Tonal to get the tonic and suffix
   const chord = Chord.get(chordName);
 
@@ -119,6 +126,69 @@ export function getChordFingerings(chordName) {
 
   console.warn(`No fingerings found for ${chordName} (key: ${dbKey}, suffix: ${suffix})`);
   return null;
+}
+
+/**
+ * Split a chord name into the chords-db key for its root and the rest of the
+ * name. Accepts ASCII or Unicode accidentals (C#, C♯, Db, D♭).
+ *
+ * @param {string} chordName
+ * @returns {{ dbKey: string, suffix: string }|null}
+ */
+export function splitChordName(chordName) {
+  const match = /^([A-G](?:#|b|♯|♭){0,2})(.*)$/.exec(String(chordName).trim());
+  if (!match) return null;
+
+  const tonic = asciiAccidentals(match[1]);
+  const { chroma } = Note.get(tonic);
+  if (chroma === undefined || Number.isNaN(chroma)) return null;
+
+  return { dbKey: CHROMA_TO_DB_KEY[chroma], suffix: asciiAccidentals(match[2]) };
+}
+
+function asciiAccidentals(text) {
+  return text.replace(/♯/g, '#').replace(/♭/g, 'b');
+}
+
+/**
+ * Look a chord up by its chords-db spelling: root plus one of the database's
+ * suffixes, with "" for major and "m" for minor. A slash chord's bass note may
+ * be spelled either way (C/Db finds chords-db's C/C#).
+ *
+ * @param {string} chordName
+ * @returns {{ positions: Object[], name: string }|null}
+ */
+function findDbEntry(chordName) {
+  const parts = splitChordName(chordName);
+  if (!parts) return null;
+
+  const entries = guitar.chords[parts.dbKey];
+  if (!entries) return null;
+
+  let suffix = parts.suffix;
+  if (suffix === '') suffix = 'major';
+  else if (suffix === 'm') suffix = 'minor';
+
+  let match = entries.find((entry) => entry.suffix === suffix);
+
+  if (!match && suffix.includes('/')) {
+    const [quality, bass] = suffix.split('/');
+    const bassChroma = Note.get(bass).chroma;
+    if (bassChroma !== undefined && !Number.isNaN(bassChroma)) {
+      match = entries.find((entry) => {
+        const [entryQuality, entryBass] = entry.suffix.split('/');
+        return (
+          entryBass !== undefined &&
+          entryQuality === quality &&
+          Note.get(entryBass).chroma === bassChroma
+        );
+      });
+    }
+  }
+
+  if (!match) return null;
+
+  return { positions: match.positions, name: `${parts.dbKey}${match.suffix}` };
 }
 
 /**
@@ -259,7 +329,7 @@ function retunePosition(position, offsets, tuning) {
  * ```
  */
 export function convertToSVGuitarFormat(position) {
-  const { frets, barres, baseFret = 1, midi } = position;
+  const { frets, fingers, barres, baseFret = 1, midi } = position;
 
   const svguitarBarres = [];
 
@@ -313,6 +383,12 @@ export function convertToSVGuitarFormat(position) {
     barres: svguitarBarres,
     position: baseFret
   };
+
+  // Which finger frets each string (low string first, 0 for none), so
+  // diagrams can label their dots. svguitar's tuples have no slot for it.
+  if (Array.isArray(fingers)) {
+    result.fingerNumbers = [...fingers];
+  }
 
   // Include MIDI data if available
   if (midi) {

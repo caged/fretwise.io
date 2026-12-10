@@ -1,0 +1,70 @@
+/*
+ * Clean Slate component styles, ported from the design system's bundle.css.
+ * Class names match the system (cs-*) so markup can be compared one to one
+ * with the design canvas. App-specific pieces live in ../../index.css (fw-*).
+ */
+
+/* focus: one rule for everything interactive */
+.cs-btn:focus-visible,
+.cs-chip:focus-visible,
+.cs-seg button:focus-visible,
+.cs-nav a:focus-visible,
+.cs-card-link:focus-visible,
+.cs-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Button */
+.cs-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-sizing: border-box; height: var(--control-md); padding: 0 var(--space-4); border-radius: var(--radius-pill); border: 1px solid transparent; font-family: var(--font-display); font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.04px; text-decoration: none; cursor: pointer; white-space: nowrap; transition: background-color .15s ease, color .15s ease, border-color .15s ease; }
+.cs-btn--lg { height: var(--control-lg); padding: 0 18px; }
+.cs-btn--primary { background: var(--surface-inverse); border-color: var(--surface-inverse); color: var(--on-inverse); }
+.cs-btn--primary:hover { opacity: .86; }
+.cs-btn--secondary { background: transparent; border-color: var(--ink); color: var(--ink); }
+.cs-btn--secondary:hover { background: var(--surface-subtle); }
+.cs-btn--gold { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+.cs-btn--gold:hover { opacity: .9; }
+.cs-btn--accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); border-radius: var(--radius-sm); height: 32px; padding: 0 var(--space-2); font-size: 14px; }
+.cs-btn--link { height: auto; padding: 0; background: none; border: 0; color: var(--ink); border-radius: var(--radius-xs); }
+.cs-btn--link:hover .cs-arrow { transform: translateX(3px); }
+.cs-btn[disabled], .cs-btn[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+.cs-arrow { flex: none; transition: transform .15s ease; }
+
+/* Segmented */
+.cs-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 0; }
+.cs-seg button { height: 38px; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-muted); font-family: var(--font-display); font-size: 15px; font-weight: 600; cursor: pointer; }
+.cs-seg button:hover { color: var(--ink); }
+.cs-seg button[aria-pressed="true"] { background: var(--surface-inverse); color: var(--on-inverse); }
+
+/* NavBar */
+.cs-nav { display: flex; align-items: center; gap: var(--space-8); height: 64px; padding: 0 var(--space-4); box-sizing: border-box; }
+.cs-nav__brand { font-family: var(--font-display); font-size: 22px; font-weight: 600; letter-spacing: -0.5px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.cs-nav__links { display: flex; gap: var(--space-6); flex: 1; }
+.cs-nav__links a { font-family: var(--font-display); font-size: 16px; font-weight: 600; color: var(--ink); text-decoration: none; }
+.cs-nav__links a:hover { color: var(--ink-body); }
+
+/* SectionHeader */
+.cs-sh { display: flex; flex-direction: column; gap: var(--space-3); max-width: var(--measure); }
+.cs-sh__eyebrow { font-family: var(--font-display); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ink-muted); margin: 0; }
+.cs-sh__title { font-family: var(--font-display); font-size: 44px; line-height: 48px; font-weight: 600; letter-spacing: -0.5px; color: var(--ink); margin: 0; }
+.cs-sh--md .cs-sh__title { font-size: 28px; line-height: 31px; }
+.cs-sh__lead { font-size: 18px; line-height: 24px; color: var(--ink-body); margin: 0; }
+
+/* FeatureCard */
+.cs-card { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.cs-card__media { aspect-ratio: 16 / 10; border-radius: var(--radius-sm); background: var(--surface-subtle); overflow: hidden; display: flex; align-items: flex-end; justify-content: center; }
+.cs-card__eyebrow { font-family: var(--font-display); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--ink-muted); margin: 0 0 calc(-1 * var(--space-2)); }
+.cs-card__title { font-family: var(--font-display); font-size: 22px; line-height: 24px; font-weight: 600; letter-spacing: -0.5px; color: var(--ink); margin: 0; }
+.cs-card__desc { font-size: 16px; line-height: 22px; color: var(--ink-body); margin: calc(-1 * var(--space-2)) 0 0; }
+.cs-card-link { align-self: flex-start; }
+.cs-card--blue .cs-card__media { box-shadow: inset 0 2px 0 var(--accent); }
+.cs-card--blue .cs-card__eyebrow { color: var(--accent); }
+.cs-card--gold .cs-card__media { box-shadow: inset 0 2px 0 var(--gold); }
+.cs-card--gold .cs-card__eyebrow { color: var(--gold-ink); }
+
+/* Tile */
+.cs-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); min-height: 124px; padding: var(--space-4); box-sizing: border-box; border-radius: var(--radius-xs); background: var(--surface-subtle); color: var(--ink); text-decoration: none; font-family: var(--font-display); font-size: 16px; font-weight: 600; transition: background-color .15s ease; }
+a.cs-tile:hover { background: var(--line); }
+.cs-grid { display: grid; gap: var(--space-2); }
+
+@media (prefers-reduced-motion: reduce) { .cs-arrow, .cs-btn, .cs-tile { transition: none; } }

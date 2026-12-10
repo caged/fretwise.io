@@ -1,110 +1,138 @@
 <script>
-  import { onMount } from "svelte";
-  import { scaleBand, scalePoint, scaleLinear } from "d3-scale";
-  import { range } from "d3-array";
-  import FretNote from "./FretNote.svelte";
+  import { intervalRole } from "./theory.js";
 
-  let { fretData } = $props();
+  /**
+   * The neck as a grid: one row per string (high string on top), an open
+   * string column, then one column per fret. Scale notes are coloured dots;
+   * other notes are muted labels. When a position is picked, scale notes
+   * outside it (`inPosition === false`) drop back to labels too.
+   */
+  let { fretData, label = "Fretboard" } = $props();
 
-  let containerRef = $state(null);
-  let width = $state(0);
-  let height = $state(0);
+  const INLAYS = { 3: 1, 5: 1, 7: 1, 9: 1, 12: 2, 15: 1, 17: 1, 19: 1, 21: 1, 24: 2 };
 
-  let margin = { top: 40, right: 20, bottom: 20, left: 0 };
+  const fretNumbers = $derived(Array.from({ length: fretData.count - 1 }, (_, i) => i + 1));
 
-  let fretX = $derived(
-    scaleBand()
-      .domain(range(fretData.count))
-      .range([margin.left, width - margin.right]),
-  );
-
-  let strY = $derived(
-    scalePoint()
-      .domain(range(fretData.tuning.length))
-      .range([margin.top, height - margin.bottom]),
-  );
-
-  let lineW = $derived(
-    scaleLinear().domain([0, fretData.strings.length]).range([1, 4]),
-  );
-
-  onMount(() => {
-    const resizeObserver = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        width = entry.contentRect.width;
-        height = entry.contentRect.height;
-      }
-    });
-
-    resizeObserver.observe(containerRef);
-
-    return () => {
-      resizeObserver.disconnect();
-    };
-  });
+  function dotClass(note) {
+    if (!note.interval) return "is-off";
+    if (note.inPosition === false) return "is-off is-out";
+    return `is-${intervalRole(note.interval)}`;
+  }
 </script>
 
-<div bind:this={containerRef} class="h-full w-full">
-  {#if width}
-    <svg viewBox="0 0 {width} {height}">
-      {#each fretData.strings as notes, i}
-        <g class="fb-string" transform="translate({margin.left}, {strY(i)})">
-          <line
-            x1={fretX(1) - margin.left}
-            x2={width - margin.right - margin.left}
-            class="stroke-gray-100 dark:stroke-blue-950"
-            stroke-width={lineW(i)} />
-          {#each notes as stringNote}
-            <g
-              transform="translate({fretX(stringNote.fret) +
-                (fretX.bandwidth() / 2 - margin.left)}, 0)">
-              <FretNote note={stringNote} />
-            </g>
-          {/each}
-        </g>
+<div class="board-well">
+  <div
+    class="board"
+    role="img"
+    aria-label={label}
+    style="--frets: {fretNumbers.length}">
+    <div class="row head" aria-hidden="true">
+      <div></div>
+      {#each fretNumbers as fret (fret)}<div>{fret}</div>{/each}
+    </div>
+    {#each fretData.strings as notes, s (s)}
+      <div class="row" aria-hidden="true">
+        {#each notes as note (note.fret)}
+          <div class="cell" class:open={note.fret === 0} class:first={note.fret === 1}>
+            <span class="fw-dot {dotClass(note)}">{note.label}</span>
+          </div>
+        {/each}
+      </div>
+    {/each}
+    <div class="row inlays" aria-hidden="true">
+      <div></div>
+      {#each fretNumbers as fret (fret)}
+        <div>
+          {#each Array(INLAYS[fret] ?? 0) as _, i (i)}<span></span>{/each}
+        </div>
       {/each}
-      <!-- draw frets and fret numbers -->
-      {#each fretX.domain() as fret}
-        <g transform="translate({fretX(fret)}, {margin.top})">
-          {#if fret > 0}
-            <text
-              dx={fretX.bandwidth() / 2}
-              dy={-10}
-              class="fret-label"
-              text-anchor="middle">{fret}</text>
-            <rect
-              class="fret-line"
-              x="0"
-              y="0"
-              width={fret == 1 ? 8 : 2}
-              height={height - margin.top - margin.bottom}></rect>
-          {/if}
-        </g>
-        <g
-          transform="translate({fretX(fretData.count - 1) +
-            fretX.bandwidth()}, {margin.top})">
-          <rect
-            class="fret-line"
-            x="0"
-            y="0"
-            width={2}
-            height={height - margin.top - margin.bottom}></rect>
-        </g>
-      {/each}
-    </svg>
-  {/if}
+    </div>
+  </div>
 </div>
 
 <style>
-  @reference "tailwindcss";
-
-  .fret-label {
-    @apply text-xs fill-gray-800 text-center -translate-y-2 dark:fill-blue-500;
-    text-anchor: middle;
-    dominant-baseline: ideographic;
+  .board-well {
+    background: var(--surface-subtle);
+    border-radius: var(--radius-sm);
+    padding: var(--space-6);
+    overflow-x: auto;
   }
 
-  .fret-line {
-    @apply fill-gray-400 stroke-0 dark:fill-blue-950;
+  .board {
+    min-width: 880px;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 44px repeat(var(--frets), minmax(0, 1fr));
+  }
+
+  .head > div {
+    text-align: center;
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--ink-muted);
+    padding-bottom: var(--space-2);
+  }
+
+  .cell {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    border-right: 1px solid var(--line-strong);
+  }
+
+  /* the string */
+  .cell::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 1px;
+    background: var(--line-control);
+  }
+
+  .cell.open {
+    border-right: 0;
+  }
+
+  .cell.open::before {
+    display: none;
+  }
+
+  /* the nut */
+  .cell.first {
+    border-left: 4px solid var(--ink);
+  }
+
+  /* off-scale labels sit on the string; give them a ground so it doesn't
+     strike through the letter */
+  .cell :global(.fw-dot.is-off) {
+    padding: 0 2px;
+    background: var(--surface-subtle);
+  }
+
+  .cell :global(.fw-dot.is-out) {
+    color: var(--ink-body);
+    font-weight: 600;
+  }
+
+  .inlays > div {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    padding-top: var(--space-3);
+    height: 6px;
+  }
+
+  .inlays span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--line-control);
   }
 </style>
