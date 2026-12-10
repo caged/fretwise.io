@@ -24,7 +24,7 @@ body {
 }
 
 a {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 a:hover {
@@ -162,8 +162,8 @@ a:hover {
   color: var(--ink-body);
 }
 
-/* Note dots: root is ink, third and fifth are blue, other scale notes
-   periwinkle. Lightness differs between all three, not just hue. */
+/* Note dots: root is ink, third and fifth are the accent, other scale
+   notes a pale tint of it. Lightness differs between all three, not just hue. */
 .fw-dot {
   display: inline-flex;
   align-items: center;
@@ -195,8 +195,8 @@ a:hover {
   color: var(--on-periwinkle);
 }
 
-/* periwinkle and the dark theme's light blue are too close in lightness to
-   tell apart, so other scale notes sit back on a darker ground there */
+/* the pale tint would outshine the accent on a dark page, so other scale
+   notes sit back on a darker ground there */
 @media (prefers-color-scheme: dark) {
   .fw-dot.is-tone {
     background: var(--line-strong);

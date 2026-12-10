@@ -12,7 +12,7 @@
    *
    * Triad shapes (frets/triads.js) carry `labels` and `roles` per string:
    * dots then show the degree (R, ♭3, 5) instead of a finger, roots in ink and
-   * the other tones in blue, and `showMutes: false` leaves out the X marks.
+   * the other tones in the accent colour, and `showMutes: false` leaves out the X marks.
    */
   let { shape, label, stringNotes = [], frets = FRET_WINDOW } = $props();
 
