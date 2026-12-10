@@ -9,6 +9,10 @@
    *
    * `shape` is one entry of getChordVariations(...).positions. Pass
    * `stringNotes` (low string first, null for muted) to label each string.
+   *
+   * Triad shapes (frets/triads.js) carry `labels` and `roles` per string:
+   * dots then show the degree (R, ♭3, 5) instead of a finger, roots in ink and
+   * the other tones in blue, and `showMutes: false` leaves out the X marks.
    */
   let { shape, label, stringNotes = [], frets = FRET_WINDOW } = $props();
 
@@ -50,11 +54,14 @@
         stringNumber >= Math.min(b.fromString, b.toString),
     );
 
+  const showMutes = $derived(shape?.showMutes ?? true);
+
   const marks = $derived(
     (shape?.fingers ?? []).map(([stringNumber, fret]) => ({
       x: xFor(stringNumber),
       fret,
-      finger: shape.fingerNumbers?.[count - stringNumber] || null,
+      finger: shape.labels?.[count - stringNumber] ?? (shape.fingerNumbers?.[count - stringNumber] || null),
+      role: shape.roles?.[count - stringNumber] ?? null,
       hidden: typeof fret === "number" && fret > 0 && covered(stringNumber, fret),
     })),
   );
@@ -86,14 +93,17 @@
   {/each}
 
   {#each marks as mark, i (i)}
-    {#if mark.fret === "x"}
+    {#if mark.fret === "x" && showMutes}
       <path class="mute" d="M{mark.x - 5} 15L{mark.x + 5} 25M{mark.x + 5} 15L{mark.x - 5} 25" />
+    {:else if mark.fret === 0 && mark.role}
+      <circle class="dot {mark.role}" cx={mark.x} cy="20" r="9" />
+      <text class="finger {mark.role}" x={mark.x} y="24">{mark.finger}</text>
     {:else if mark.fret === 0}
       <circle class="open" cx={mark.x} cy="20" r="5" />
-    {:else if !mark.hidden}
-      <circle class="ink" cx={mark.x} cy={yFor(mark.fret)} r="9" />
+    {:else if typeof mark.fret === "number" && !mark.hidden}
+      <circle class="ink dot {mark.role ?? ''}" cx={mark.x} cy={yFor(mark.fret)} r="9" />
       {#if mark.finger}
-        <text class="finger" x={mark.x} y={yFor(mark.fret) + 4}>{mark.finger}</text>
+        <text class="finger {mark.role ?? ''}" x={mark.x} y={yFor(mark.fret) + 4}>{mark.finger}</text>
       {/if}
     {/if}
   {/each}
@@ -144,6 +154,18 @@
     font-size: 11px;
     font-weight: 600;
     text-anchor: middle;
+  }
+
+  .dot.root {
+    fill: var(--surface-inverse);
+  }
+
+  .dot.chord {
+    fill: var(--accent);
+  }
+
+  .finger.chord {
+    fill: var(--on-accent);
   }
 
   .muted {

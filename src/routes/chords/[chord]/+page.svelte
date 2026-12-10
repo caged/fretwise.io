@@ -3,6 +3,7 @@
   import { tunings } from "$lib";
   import { getChordVariations } from "$frets/chordFingerings.js";
   import { relatedChords } from "$frets/chordIndex.js";
+  import { triadInversions } from "$frets/triads.js";
   import Button from "$lib/ui/Button.svelte";
   import ChordCard from "$lib/ui/ChordCard.svelte";
   import NoteDots from "$lib/ui/NoteDots.svelte";
@@ -50,6 +51,7 @@
       .join(" "),
   );
 
+  const triads = $derived(triadInversions(chordName, tuningNotes));
   const related = $derived(relatedChords(chordName));
   const keys = $derived(keysForChord(chordName));
 
@@ -117,6 +119,31 @@
     </p>
   {/if}
 </section>
+
+{#if triads.length}
+  <section class="fw-section">
+    <SectionHeader
+      title="Triads"
+      lead="Just the three notes of {pretty}, on three neighbouring strings. Each inversion puts a different note in the bass. Dots show the degree: R is the root." />
+    {#each triads as group (group.id)}
+      <div class="inversion">
+        <h3>{group.title} <span>{prettyName(group.bass)} in the bass</span></h3>
+        <div class="fw-card-grid inversion-grid">
+          {#each group.shapes as { set, shape } (set)}
+            <ChordCard
+              chordName={chordName}
+              {shape}
+              eyebrow={set}
+              title={positionTitle(shape)}
+              diagramLabel="{pretty} {group.title.toLowerCase()} on {set.toLowerCase()}, {positionTitle(shape)}">
+              {shape.notes.map(prettyName).join(" · ")} <span class="low-high">low to high</span>
+            </ChordCard>
+          {/each}
+        </div>
+      </div>
+    {/each}
+  </section>
+{/if}
 
 {#if related.length}
   <section class="fw-section">
@@ -194,6 +221,32 @@
 
   .low-high {
     color: var(--ink-muted);
+  }
+
+  .inversion {
+    margin-top: var(--space-12);
+  }
+
+  .inversion h3 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 22px;
+    line-height: 24px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    color: var(--ink);
+  }
+
+  .inversion h3 span {
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--ink-muted);
+  }
+
+  .inversion-grid {
+    margin-top: var(--space-6);
   }
 
   .empty {
