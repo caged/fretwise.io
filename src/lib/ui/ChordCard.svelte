@@ -51,7 +51,7 @@
     {/if}
     {#if shape?.midi}
       <button type="button" class="play" aria-label="Play {label}" title="Play" onclick={play}>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L5.9 2.7a.6.6 0 0 0-.9.5z" /></svg>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4.4v7.2L12 8z" /></svg>
       </button>
     {/if}
   </div>
@@ -90,11 +90,15 @@
       border-color 0.15s;
   }
 
+  /* Triangle centroid sits on the circle's centre (optical centring); the
+     round-joined stroke softens the corners. */
   .play svg {
     width: 16px;
     height: 16px;
-    margin-left: 2px;
     fill: currentColor;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linejoin: round;
   }
 
   .play:hover {
