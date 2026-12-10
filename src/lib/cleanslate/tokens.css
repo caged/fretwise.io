@@ -1,0 +1,91 @@
+/*
+ * Clean Slate design tokens.
+ *
+ * The design system ships tokens.json but no stylesheet, so these custom
+ * properties are transcribed from it by hand. Light is the default; the dark
+ * values apply when the OS asks for a dark colour scheme.
+ */
+:root {
+  color-scheme: light dark;
+
+  --surface: #ffffff;
+  --surface-subtle: #f5f7fa;
+  --surface-inverse: #000000;
+  --on-inverse: #ffffff;
+  --ink: #000000;
+  --ink-body: #50565b;
+  --ink-muted: #6b7178;
+  --line: #e2e4e9;
+  --line-strong: #d5d9e0;
+  --line-control: #868d95;
+  --accent: #2f5bb7;
+  --on-accent: #ffffff;
+  --accent-soft: #edf2fe;
+  --periwinkle: #bdcbfb;
+  --on-periwinkle: #11141b;
+  --gold: #e0bd74;
+  --on-gold: #11141b;
+  --gold-ink: #86621a;
+  --gold-soft: #fbf4e3;
+  --data-1: #2f5bb7;
+  --data-2: #c08a2c;
+  --data-3: #4f84d9;
+  --success: #1a7f4b;
+  --success-soft: #edf8f2;
+  --danger: #c4320a;
+  --danger-soft: #fdeeea;
+  --shadow-float: 0 4px 16px 0 rgba(0, 0, 0, 0.06);
+
+  --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
+  --radius-pill: 9999px;
+
+  --container: 1140px;
+  --measure: 560px;
+  --control-md: 40px;
+  --control-lg: 48px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface: #11141b;
+    --surface-subtle: #192231;
+    --surface-inverse: #f0f3f9;
+    --on-inverse: #11141b;
+    --ink: #f0f3f9;
+    --ink-body: #b7c0d2;
+    --ink-muted: #8a95ab;
+    --line: #232e40;
+    --line-strong: #33405a;
+    --line-control: #6b7a97;
+    --accent: #97c2fa;
+    --on-accent: #11141b;
+    --accent-soft: #1a2638;
+    --gold-ink: #ecc981;
+    --gold-soft: #262116;
+    --data-1: #97c2fa;
+    --data-2: #e0bd74;
+    --data-3: #7f97e8;
+    --success: #4cc38a;
+    --success-soft: #10291d;
+    --danger: #ff8466;
+    --danger-soft: #33150d;
+    --shadow-float: 0 4px 16px 0 rgba(0, 0, 0, 0.45);
+  }
+}

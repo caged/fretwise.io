@@ -1,121 +1,250 @@
 <script>
-  import { tunings } from "../lib";
+  import { getContext } from "svelte";
+  import { page } from "$app/state";
+  import { Note, Scale } from "tonal";
+  import { tunings } from "$lib";
+  import { replaceQuery } from "$lib/url.js";
   import frets from "../frets";
-  import { Scale, Mode } from "tonal";
-  import TuningSelector from "../lib/TuningSelector.svelte";
-  import FretBoard from "../lib/FretBoard.svelte";
-  import KeySelector from "../lib/KeySelector.svelte";
-  import ScaleSelector from "../lib/ScaleSelector.svelte";
-  import ScaleChords from "../lib/ScaleChords.svelte";
-  import ScaleInfo from "../lib/ScaleInfo.svelte";
-  import SystemSelector from "../lib/SystemSelector.svelte";
-  import { page } from "$app/stores";
-  import { goto } from "$app/navigation";
+  import { getChordVariations } from "$frets/chordFingerings.js";
+  import { cagedPositionMapping } from "$frets/system/patterns.js";
+  import FretBoard from "$lib/FretBoard.svelte";
+  import Button from "$lib/ui/Button.svelte";
+  import ChordCard from "$lib/ui/ChordCard.svelte";
+  import NoteDots from "$lib/ui/NoteDots.svelte";
+  import SectionHeader from "$lib/ui/SectionHeader.svelte";
+  import Segmented from "$lib/ui/Segmented.svelte";
+  import SelectField from "$lib/ui/SelectField.svelte";
+  import {
+    ROOTS,
+    capitalize,
+    countWord,
+    prettyName,
+    scaleTriads,
+    tuningPhrase,
+  } from "$lib/theory.js";
 
-  // Read state from URL params with defaults
-  let tuning = $state($page.url.searchParams.get("tuning") || "Standard");
-  let key = $state($page.url.searchParams.get("key") || "C");
-  let scale = $state($page.url.searchParams.get("scale") || "minor pentatonic");
-  let system = $state($page.url.searchParams.get("system") || "CAGED");
-  let positionParam = $page.url.searchParams.get("position");
-  let position = $state(positionParam ? parseInt(positionParam) : null);
+  const SCALES = [
+    "major",
+    "minor",
+    "major pentatonic",
+    "minor pentatonic",
+    "dorian",
+    "phrygian",
+    "lydian",
+    "mixolydian",
+    "locrian",
+    "blues",
+    "harmonic minor",
+    "melodic minor",
+  ];
+  const FRET_COUNT = 16; // open string plus 15 frets
 
-  let scaleObj = $derived(Scale.get(`${key} ${scale}`));
-  let fretData = $derived(frets(tunings.get(tuning), 16, scaleObj));
-  let triads = $derived(Mode.triads(scaleObj.type, scaleObj.tonic));
+  const { player } = getContext("app");
+  const params = page.url.searchParams;
 
-  // Update URL when state changes
-  function updateURL() {
-    const params = new URLSearchParams();
-    params.set("tuning", tuning);
-    params.set("key", key);
-    params.set("scale", scale);
-    params.set("system", system);
-    if (position) {
-      params.set("position", position);
+  // State lives in the URL so any view can be shared or bookmarked.
+  let tuning = $state(tunings.has(params.get("tuning")) ? params.get("tuning") : "Standard");
+  let key = $state(params.get("key") || "C");
+  let scale = $state(params.get("scale") || "minor");
+  let system = $state(params.get("system") || "CAGED");
+  let position = $state(parseInt(params.get("position") ?? "", 10) || 0);
+
+  const scaleObj = $derived(Scale.get(`${key} ${scale}`));
+  const tuningNotes = $derived(tunings.get(tuning));
+  const noteCount = $derived(scaleObj.notes.length);
+
+  // CAGED works for pentatonic and seven-note scales; the five pentatonic
+  // boxes only for pentatonic scales. Anything else has no position system.
+  const systems = $derived(noteCount === 5 ? ["CAGED", "Pentatonic"] : noteCount === 7 ? ["CAGED"] : []);
+  const activeSystem = $derived(systems.includes(system) ? system : (systems[0] ?? null));
+
+  const positionOptions = $derived.by(() => {
+    if (activeSystem === "CAGED") {
+      const byLetter = Object.fromEntries(Object.entries(cagedPositionMapping).map(([n, l]) => [l, Number(n)]));
+      return [{ value: 0, label: "All" }, ..."CAGED".split("").map((l) => ({ value: byLetter[l], label: l }))];
     }
-    goto(`?${params.toString()}`, { replaceState: true, noScroll: true });
-  }
-
-  // Watch for state changes and update URL
-  $effect(() => {
-    if (scaleObj.intervals?.length === 7) {
-      system = "CAGED";
+    if (activeSystem === "Pentatonic") {
+      return [{ value: 0, label: "All" }, ...[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))];
     }
-    // Access all reactive values
-    tuning;
-    key;
-    scale;
-    system;
-    position;
-
-    // Update URL after state changes
-    updateURL();
+    return [];
   });
+  const activePosition = $derived(activeSystem ? position : 0);
 
-  // Filter fretData based on selected system and position
-  let filteredFretData = $derived.by(() => {
-    if (!position || !system) return fretData;
-    // Check if the current scale has positions for this system
-    const hasSystemPositions = fretData.strings.some((string) =>
-      string.some(
-        (note) => note.positions[system] && note.positions[system].length > 0,
-      ),
+  // Chord shapes are standard tuning everywhere, matching the chord pages
+  // they link to; the tuning picker only re-tunes the fretboard.
+  const standardNotes = tunings.get("Standard");
+
+  const fretData = $derived(frets(tuningNotes, FRET_COUNT, scaleObj));
+
+  // Mark which scale notes fall inside the chosen position, if one is picked
+  // and the system has data for this scale.
+  const boardData = $derived.by(() => {
+    if (!activePosition || !activeSystem) return fretData;
+    const hasPositions = fretData.strings.some((string) =>
+      string.some((note) => note.positions[activeSystem]?.length > 0),
     );
-
-    if (!hasSystemPositions) return fretData;
-
-    // Create filtered strings with only notes in the selected position
-    const filteredStrings = fretData.strings.map((notes) =>
-      notes.map((note) => {
-        // Keep the note but mark if it should be in the selected position
-        // Only show notes that are in the scale AND in the selected position
-        const isInPosition = note.positions[system]?.includes(position);
-        return {
-          ...note,
-          inPosition: isInPosition && !!note.interval, // Only scale notes in this position
-        };
-      }),
-    );
-
+    if (!hasPositions) return fretData;
     return {
       ...fretData,
-      strings: filteredStrings,
+      count: fretData.count,
+      tuning: fretData.tuning,
+      strings: fretData.strings.map((notes) =>
+        notes.map((note) => ({
+          ...note,
+          inPosition: !!note.interval && !!note.positions[activeSystem]?.includes(activePosition),
+        })),
+      ),
     };
   });
 
+  const triads = $derived(scaleTriads(scaleObj));
+  const title = $derived(`${prettyName(key)} ${scale}`);
+
+  const lead = $derived.by(() => {
+    const first = `${countWord(noteCount)} notes laid out across the first ${FRET_COUNT - 1} frets in ${tuningPhrase(tuning)}.`;
+    if (activeSystem === "Pentatonic") return `${first} Pick one of the five pentatonic boxes to work through the neck one position at a time.`;
+    if (activeSystem === "CAGED") return `${first} Pick a CAGED shape to work through the neck one position at a time.`;
+    return first;
+  });
+
+  const tuningOptions = [...tunings.keys()].map((name) => ({ value: name, label: name }));
+  const keyOptions = ROOTS.map((root) => ({ value: root, label: prettyName(root) }));
+  const scaleOptions = SCALES.map((name) => ({ value: name, label: capitalize(name) }));
+  const systemOptions = $derived(
+    ["CAGED", "Pentatonic"].map((name) => ({ value: name, label: name, disabled: !systems.includes(name) })),
+  );
+
+  $effect(() => {
+    replaceQuery({ tuning, key, scale, system: activeSystem, position: activePosition });
+  });
+
+  function playScale() {
+    const notes = Scale.get(`${key}3 ${scale}`).notes;
+    const midi = notes.map((n) => Note.midi(n)).filter((m) => m !== null);
+    if (!midi.length) return;
+    player.play([...midi, midi[0] + 12], 280);
+  }
 </script>
 
 <svelte:head>
-  <title>{key} {scale} Scale</title>
-  <meta name="Description" content="{key} {scale} scale for guitar" />
+  <title>{title} scale · Fretwise</title>
+  <meta name="description" content="{title} scale for guitar, across the whole neck" />
 </svelte:head>
 
-<div
-  class="flex items-center bg-gray-50 *:p-5 *:border-r *:border-gray-200 border-b border-gray-300 dark:bg-blue-950 dark:*:border-blue-900 dark:border-blue-900">
-  <div>
-    <TuningSelector bind:value={tuning} />
+<section class="fw-hero hero">
+  <div class="fw-hero__main">
+    <h1 class="fw-display">{title}</h1>
+    <p class="fw-lead">{lead}</p>
+    <div class="hero-action">
+      <Button variant="primary" size="lg" onclick={playScale}>Play this scale</Button>
+    </div>
   </div>
-  <div>
-    <KeySelector bind:value={key} />
-  </div>
-  <div>
-    <ScaleSelector bind:value={scale} />
-  </div>
-  <div class="">
-    <SystemSelector bind:system bind:position />
-  </div>
-  <div class="border-r-0">
-    <ScaleInfo scale={scaleObj} />
-  </div>
+  <NoteDots notes={scaleObj.notes} intervals={scaleObj.intervals} />
+</section>
+
+<form class="settings" aria-label="Scale settings" onsubmit={(e) => e.preventDefault()}>
+  <SelectField id="tuning" label="Tuning" bind:value={tuning} options={tuningOptions} />
+  <SelectField id="key" label="Key" bind:value={key} options={keyOptions} />
+  <SelectField id="scale" label="Scale" bind:value={scale} options={scaleOptions} />
+  {#if systems.length}
+    <SelectField id="system" label="System" bind:value={system} options={systemOptions} />
+    <div class="fw-field">
+      <span class="fw-label" id="position-label">Position</span>
+      <Segmented options={positionOptions} bind:value={position} label="{activeSystem} position" />
+    </div>
+  {/if}
+</form>
+
+<div class="board">
+  <FretBoard
+    fretData={boardData}
+    label="Fretboard showing {title} across frets 0 to {FRET_COUNT - 1} in {tuningPhrase(tuning)}" />
 </div>
 
-<div class="p-5 h-72">
-  <FretBoard fretData={filteredFretData} />
-</div>
+<ul class="legend">
+  <li><span class="fw-dot is-root swatch"></span>Root</li>
+  <li><span class="fw-dot is-chord swatch"></span>Third and fifth</li>
+  <li><span class="fw-dot is-tone swatch"></span>Other scale notes</li>
+  {#if boardData !== fretData}
+    <li><span class="sample out">{prettyName(scaleObj.notes[0] ?? "C")}</span>Scale notes outside this position</li>
+  {/if}
+  <li><span class="sample">{prettyName(scaleObj.notes[0] ? Note.transpose(scaleObj.notes[0], "2m") : "C#")}</span>Not in the scale</li>
+</ul>
 
 {#if triads.length > 0}
-  <div class="relative px-5 dark:border-blue-900">
-    <ScaleChords scale={scaleObj} tuning={tunings.get(tuning)} tuningName={tuning} />
-  </div>
+  <section class="fw-section">
+    <SectionHeader
+      title="Chords in {title}"
+      lead="The seven chords built on each note of the scale. Play one to hear it, or open it to see every position on the neck." />
+    <div class="fw-card-grid">
+      {#each triads as triad, i (triad.name)}
+        <ChordCard
+          chordName={triad.name}
+          shape={getChordVariations(triad.name, standardNotes)?.positions?.[0] ?? null}
+          eyebrow="{triad.numeral} · {triad.fn}"
+          tone={i === 0 ? "gold" : undefined}
+          href="/chords/{encodeURIComponent(triad.name)}">
+          {triad.notes.map(prettyName).join(" · ")}
+        </ChordCard>
+      {/each}
+    </div>
+  </section>
 {/if}
+
+<style>
+  .hero {
+    padding-top: var(--space-16);
+  }
+
+  .hero-action {
+    padding-top: var(--space-2);
+  }
+
+  .settings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-6);
+    align-items: flex-end;
+    margin: var(--space-16) 0 0;
+    padding: var(--space-6) 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .board {
+    margin-top: var(--space-8);
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-6);
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--ink-muted);
+  }
+
+  .legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .swatch {
+    width: 14px;
+    height: 14px;
+  }
+
+  .sample {
+    font-family: var(--font-body);
+    font-size: 12px;
+  }
+
+  .sample.out {
+    color: var(--ink-body);
+    font-weight: 600;
+  }
+</style>
