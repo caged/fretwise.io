@@ -60,7 +60,13 @@
     }
     return "0-0";
   });
-  const stopKey = $derived(focused ?? firstKey);
+  // A retune can drop a string (7 to 6), so only keep the remembered stop
+  // while that cell still exists.
+  const hasCell = (key) => {
+    const [string, fret] = key.split("-").map(Number);
+    return string < fretData.strings.length && fret < fretData.count;
+  };
+  const stopKey = $derived(focused && hasCell(focused) ? focused : firstKey);
 
   const MOVES = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
 
