@@ -1,15 +1,12 @@
 <script>
   import { getContext } from "svelte";
-  import { page } from "$app/state";
   import { tunings } from "$lib";
-  import { replaceQuery } from "$lib/url.js";
   import { getChordVariations } from "$frets/chordFingerings.js";
   import { relatedChords } from "$frets/chordIndex.js";
   import Button from "$lib/ui/Button.svelte";
   import ChordCard from "$lib/ui/ChordCard.svelte";
   import NoteDots from "$lib/ui/NoteDots.svelte";
   import SectionHeader from "$lib/ui/SectionHeader.svelte";
-  import SelectField from "$lib/ui/SelectField.svelte";
   import Tile from "$lib/ui/Tile.svelte";
   import {
     countWord,
@@ -27,13 +24,12 @@
 
   const { player } = getContext("app");
 
-  const initialTuning = page.url.searchParams.get("tuning");
-  let tuning = $state(tunings.has(initialTuning) ? initialTuning : "Standard");
+  // Chord pages show standard-tuning shapes only.
+  const tuning = "Standard";
+  const tuningNotes = tunings.get(tuning);
 
   const chordName = $derived(data.chordName);
   const pretty = $derived(prettyName(chordName));
-  const tuningNotes = $derived(tunings.get(tuning));
-  const tuningQuery = $derived(tuning === "Standard" ? "" : `?tuning=${encodeURIComponent(tuning)}`);
 
   // Null for any chord with no chords-db entry: show the empty state.
   const variations = $derived(getChordVariations(chordName, tuningNotes));
@@ -57,15 +53,8 @@
   const related = $derived(relatedChords(chordName));
   const keys = $derived(keysForChord(chordName));
 
-  const tuningOptions = [...tunings.keys()].map((name) => ({ value: name, label: name }));
-
-  $effect(() => {
-    replaceQuery({ tuning: tuning === "Standard" ? null : tuning });
-  });
-
-  const chordHref = (name) => `/chords/${encodeURIComponent(name)}${tuningQuery}`;
-  const keyHref = (key) =>
-    `/?${new URLSearchParams({ tuning, key: key.tonic, scale: key.mode }).toString()}`;
+  const chordHref = (name) => `/chords/${encodeURIComponent(name)}`;
+  const keyHref = (key) => `/?${new URLSearchParams({ key: key.tonic, scale: key.mode }).toString()}`;
 
   function playChord() {
     if (positions[0]?.midi) player.play(positions[0].midi, 15);
@@ -78,10 +67,10 @@
 </svelte:head>
 
 <nav aria-label="Breadcrumb" class="crumbs">
-  <a href="/chords{tuningQuery}">Chords</a>
+  <a href="/chords">Chords</a>
   {#if root}
     <span aria-hidden="true">/</span>
-    <a href="/chords?{new URLSearchParams({ root, ...(tuning === 'Standard' ? {} : { tuning }) })}">{prettyName(root)}</a>
+    <a href="/chords?{new URLSearchParams({ root })}">{prettyName(root)}</a>
   {/if}
   <span aria-hidden="true">/</span>
   <span aria-current="page">{pretty}</span>
@@ -98,7 +87,6 @@
       <NoteDots {notes} intervals={intervals} title={intervals.length ? "Notes and intervals" : "Notes"} />
     {/if}
     <div class="controls">
-      <SelectField id="tuning" label="Tuning" bind:value={tuning} options={tuningOptions} />
       <Button variant="gold" size="lg" disabled={!positions[0]?.midi} onclick={playChord}>Play chord</Button>
     </div>
   </div>
@@ -125,9 +113,7 @@
     </div>
   {:else}
     <p class="fw-notice empty">
-      No shapes for {pretty} in {tuning === "Standard" ? "standard tuning" : `${tuning} tuning`}.
-      {#if tuning !== "Standard"}Try standard tuning, or{:else}Try{/if}
-      <a href="/chords">another chord</a>.
+      No shapes for {pretty} in standard tuning. Try <a href="/chords">another chord</a>.
     </p>
   {/if}
 </section>

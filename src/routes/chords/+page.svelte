@@ -14,9 +14,8 @@
 
   const params = page.url.searchParams;
   let root = $state(rootSpelling(params.get("root") ?? "") ?? "C");
-  const tuning = tunings.has(params.get("tuning")) ? params.get("tuning") : "Standard";
-  const tuningNotes = tunings.get(tuning);
-  const tuningQuery = tuning === "Standard" ? "" : `?tuning=${encodeURIComponent(tuning)}`;
+  // Chord pages show standard-tuning shapes only.
+  const tuningNotes = tunings.get("Standard");
 
   let query = $state("");
   let searchError = $state("");
@@ -31,10 +30,10 @@
   );
   const index = $derived(chordIndexForRoot(root));
 
-  const chordHref = (name) => `/chords/${encodeURIComponent(name)}${tuningQuery}`;
+  const chordHref = (name) => `/chords/${encodeURIComponent(name)}`;
 
   $effect(() => {
-    replaceQuery({ root, tuning: tuning === "Standard" ? null : tuning });
+    replaceQuery({ root });
   });
 
   function openChord(event) {

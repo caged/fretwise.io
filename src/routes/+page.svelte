@@ -70,6 +70,10 @@
   });
   const activePosition = $derived(activeSystem ? position : 0);
 
+  // Chord shapes are standard tuning everywhere, matching the chord pages
+  // they link to; the tuning picker only re-tunes the fretboard.
+  const standardNotes = tunings.get("Standard");
+
   const fretData = $derived(frets(tuningNotes, FRET_COUNT, scaleObj));
 
   // Mark which scale notes fall inside the chosen position, if one is picked
@@ -95,7 +99,6 @@
 
   const triads = $derived(scaleTriads(scaleObj));
   const title = $derived(`${prettyName(key)} ${scale}`);
-  const tuningQuery = $derived(tuning === "Standard" ? "" : `?tuning=${encodeURIComponent(tuning)}`);
 
   const lead = $derived.by(() => {
     const first = `${countWord(noteCount)} notes laid out across the first ${FRET_COUNT - 1} frets in ${tuningPhrase(tuning)}.`;
@@ -177,10 +180,10 @@
       {#each triads as triad, i (triad.name)}
         <ChordCard
           chordName={triad.name}
-          shape={getChordVariations(triad.name, tuningNotes)?.positions?.[0] ?? null}
+          shape={getChordVariations(triad.name, standardNotes)?.positions?.[0] ?? null}
           eyebrow="{triad.numeral} · {triad.fn}"
           tone={i === 0 ? "gold" : undefined}
-          href="/chords/{encodeURIComponent(triad.name)}{tuningQuery}">
+          href="/chords/{encodeURIComponent(triad.name)}">
           {triad.notes.map(prettyName).join(" · ")}
         </ChordCard>
       {/each}
