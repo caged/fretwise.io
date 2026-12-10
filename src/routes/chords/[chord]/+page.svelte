@@ -198,7 +198,7 @@
   }
 
   .type {
-    color: var(--accent);
+    color: var(--accent-ink);
   }
 
   .aside {

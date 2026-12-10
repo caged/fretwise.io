@@ -18,16 +18,20 @@
   --line: #e2e4e9;
   --line-strong: #d5d9e0;
   --line-control: #868d95;
-  --accent: #2f5bb7;
-  --on-accent: #ffffff;
-  --accent-soft: #edf2fe;
-  --periwinkle: #bdcbfb;
+  /* Accent trial: tractor orange in place of Clean Slate blue. The orange
+     is only 3.4:1 on white, so text uses --accent-ink and anything sitting
+     on the orange uses dark ink. */
+  --accent: #f15a22;
+  --accent-ink: #b8420f;
+  --on-accent: #11141b;
+  --accent-soft: #fdeee7;
+  --periwinkle: #fbd3bf;
   --on-periwinkle: #11141b;
   --gold: #e0bd74;
   --on-gold: #11141b;
   --gold-ink: #86621a;
   --gold-soft: #fbf4e3;
-  --data-1: #2f5bb7;
+  --data-1: #f15a22;
   --data-2: #c08a2c;
   --data-3: #4f84d9;
   --success: #1a7f4b;
@@ -74,12 +78,13 @@
     --line: #232e40;
     --line-strong: #33405a;
     --line-control: #6b7a97;
-    --accent: #97c2fa;
+    --accent: #f15a22;
+    --accent-ink: #f47a3c;
     --on-accent: #11141b;
-    --accent-soft: #1a2638;
+    --accent-soft: #2a1a12;
     --gold-ink: #ecc981;
     --gold-soft: #262116;
-    --data-1: #97c2fa;
+    --data-1: #f15a22;
     --data-2: #e0bd74;
     --data-3: #7f97e8;
     --success: #4cc38a;

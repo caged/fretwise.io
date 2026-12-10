@@ -1,5 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="4 2 92 96">
-  <style>path{fill:#2f5bb7}@media (prefers-color-scheme:dark){path{fill:#97c2fa}}</style>
   <defs><clipPath id="f"><rect width="100" height="34"/><rect y="40" width="100" height="20"/><rect y="66" width="100" height="34"/></clipPath></defs>
-  <path clip-path="url(#f)" d="M50 95C46 95 42 92 38 87C26 72 8 52 8 30C8 12 26 4 50 4S92 12 92 30C92 52 74 72 62 87C58 92 54 95 50 95z"/>
+  <path fill="#f15a22" clip-path="url(#f)" d="M50 95C46 95 42 92 38 87C26 72 8 52 8 30C8 12 26 4 50 4S92 12 92 30C92 52 74 72 62 87C58 92 54 95 50 95z"/>
 </svg>
