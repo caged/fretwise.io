@@ -17,7 +17,6 @@
   import {
     ROOTS,
     capitalize,
-    countWord,
     prettyName,
     scaleTriads,
     tuningPhrase,
@@ -100,13 +99,6 @@
   const triads = $derived(scaleTriads(scaleObj));
   const title = $derived(`${prettyName(key)} ${scale}`);
 
-  const lead = $derived.by(() => {
-    const first = `${countWord(noteCount)} notes laid out across the first ${FRET_COUNT - 1} frets in ${tuningPhrase(tuning)}.`;
-    if (activeSystem === "Pentatonic") return `${first} Pick one of the five pentatonic boxes to work through the neck one position at a time.`;
-    if (activeSystem === "CAGED") return `${first} Pick a CAGED shape to work through the neck one position at a time.`;
-    return first;
-  });
-
   const tuningOptions = [...tunings.keys()].map((name) => ({ value: name, label: name }));
   const keyOptions = ROOTS.map((root) => ({ value: root, label: prettyName(root) }));
   const scaleOptions = SCALES.map((name) => ({ value: name, label: capitalize(name) }));
@@ -134,7 +126,6 @@
 <section class="fw-hero hero">
   <div class="fw-hero__main">
     <h1 class="fw-display">{title}</h1>
-    <p class="fw-lead">{lead}</p>
     <div class="hero-action">
       <Button variant="primary" size="lg" onclick={playScale}>Play this scale</Button>
     </div>
