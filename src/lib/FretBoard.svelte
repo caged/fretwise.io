@@ -1,4 +1,7 @@
 <script>
+  import { getContext } from "svelte";
+  import { onNoteOn } from "./noteEvents.js";
+  import { pulseDot } from "./pulse.js";
   import { intervalRole } from "./theory.js";
 
   /**
@@ -6,12 +9,43 @@
    * string column, then one column per fret. Scale notes are coloured dots;
    * other notes are muted labels. When a position is picked, scale notes
    * outside it (`inPosition === false`) drop back to labels too.
+   *
+   * Click any note to hear it. Whatever sounds anywhere on the page lights up
+   * here: a note played from the board pulses that one spot; anything else
+   * (the scale, a chord) pulses every place that exact pitch sits, or only
+   * the ones inside the chosen position when there are some.
    */
   let { fretData, label = "Fretboard" } = $props();
 
   const INLAYS = { 3: 1, 5: 1, 7: 1, 9: 1, 12: 2, 15: 1, 17: 1, 19: 1, 21: 1, 24: 2 };
 
   const fretNumbers = $derived(Array.from({ length: fretData.count - 1 }, (_, i) => i + 1));
+
+  const { player } = getContext("app");
+  const self = {}; // marks note-ons this board asked for
+  let boardEl = $state();
+
+  const cellKey = (note) => `${note.string}-${note.fret}`;
+
+  function play(note) {
+    if (note.note.midi == null) return;
+    player.play([note.note.midi], 0, { source: { board: self, cell: cellKey(note) } });
+  }
+
+  $effect(() =>
+    onNoteOn(({ midi, source }) => {
+      if (!boardEl) return;
+      let hits;
+      if (source?.board === self) {
+        hits = [...boardEl.querySelectorAll(`[data-cell="${source.cell}"]`)];
+      } else {
+        hits = [...boardEl.querySelectorAll(`[data-midi="${midi}"]`)];
+        const inside = hits.filter((el) => !el.classList.contains("is-out"));
+        if (inside.length) hits = inside;
+      }
+      for (const el of hits) pulseDot(el, { fill: el.classList.contains("is-off") });
+    }),
+  );
 
   function dotClass(note) {
     if (!note.interval) return "is-off";
@@ -22,6 +56,7 @@
 
 <div class="board-well">
   <div
+    bind:this={boardEl}
     class="board"
     role="img"
     aria-label={label}
@@ -34,7 +69,14 @@
       <div class="row" aria-hidden="true">
         {#each notes as note (note.fret)}
           <div class="cell" class:open={note.fret === 0} class:first={note.fret === 1}>
-            <span class="fw-dot {dotClass(note)}">{note.label}</span>
+            <button
+              type="button"
+              tabindex="-1"
+              class="fw-dot note {dotClass(note)}"
+              data-midi={note.note.midi}
+              data-cell={cellKey(note)}
+              title="Play {note.note.name}"
+              onclick={() => play(note)}>{note.label}</button>
           </div>
         {/each}
       </div>
@@ -107,6 +149,22 @@
   /* the nut */
   .cell.first {
     border-left: 4px solid var(--ink);
+  }
+
+  .note {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    z-index: 1;
+  }
+
+  .note:hover {
+    filter: brightness(1.12);
+  }
+
+  .cell .note.is-off:hover {
+    color: var(--ink);
   }
 
   /* off-scale labels sit on the string; give them a ground so it doesn't
