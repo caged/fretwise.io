@@ -7,6 +7,7 @@
   import frets from "../frets";
   import { getChordVariations } from "$frets/chordFingerings.js";
   import { cagedPositionMapping } from "$frets/system/patterns.js";
+  import { oneBox } from "$frets/utils.js";
   import FretBoard, { cellKey } from "$lib/FretBoard.svelte";
   import Button from "$lib/ui/Button.svelte";
   import ChordCard from "$lib/ui/ChordCard.svelte";
@@ -97,13 +98,16 @@
   });
 
   // The picked position's notes in playing order: low string first, and up
-  // the neck along each string.
+  // the neck along each string. The board can show a position twice, an
+  // octave apart; play just one box of it.
   const positionNotes = $derived(
     boardData === fretData
       ? []
-      : [...boardData.strings]
-          .reverse()
-          .flatMap((notes) => notes.filter((note) => note.inPosition && note.note.midi != null)),
+      : oneBox(
+          [...boardData.strings]
+            .reverse()
+            .flatMap((notes) => notes.filter((note) => note.inPosition && note.note.midi != null)),
+        ),
   );
 
   const triads = $derived(scaleTriads(scaleObj));
