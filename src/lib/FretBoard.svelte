@@ -14,6 +14,10 @@
    * here: a note played from the board pulses that one spot; anything else
    * (the scale, a chord) pulses every place that exact pitch sits, or only
    * the ones inside the chosen position when there are some.
+   *
+   * For the keyboard the board is one tab stop (a roving tabindex): arrow
+   * keys move along a string or across strings, Home and End jump to the
+   * open string and the last fret, Enter or Space plays.
    */
   let { fretData, label = "Fretboard" } = $props();
 
@@ -47,6 +51,41 @@
     }),
   );
 
+  // The roving tab stop: the last note focused, else the first scale note.
+  let focused = $state(null);
+  const firstKey = $derived.by(() => {
+    for (const notes of fretData.strings) {
+      const hit = notes.find((note) => note.interval && note.inPosition !== false);
+      if (hit) return cellKey(hit);
+    }
+    return "0-0";
+  });
+  const stopKey = $derived(focused ?? firstKey);
+
+  const MOVES = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] };
+
+  function onKeydown(event, note) {
+    const strings = fretData.strings.length;
+    const last = fretData.count - 1;
+    let string = note.string;
+    let fret = note.fret;
+    if (MOVES[event.key]) {
+      string = Math.min(strings - 1, Math.max(0, string + MOVES[event.key][0]));
+      fret = Math.min(last, Math.max(0, fret + MOVES[event.key][1]));
+    } else if (event.key === "Home") fret = 0;
+    else if (event.key === "End") fret = last;
+    else return;
+    event.preventDefault();
+    focused = `${string}-${fret}`;
+    boardEl?.querySelector(`[data-cell="${focused}"]`)?.focus();
+  }
+
+  function noteLabel(note) {
+    const where = `string ${note.string + 1}, ${note.fret === 0 ? "open" : `fret ${note.fret}`}`;
+    const role = !note.interval ? "not in the scale" : note.inPosition === false ? "outside this position" : note.interval === "1P" ? "root" : `interval ${note.interval}`;
+    return `${note.note.name}, ${where}, ${role}`;
+  }
+
   function dotClass(note) {
     if (!note.interval) return "is-off";
     if (note.inPosition === false) return "is-off is-out";
@@ -58,7 +97,7 @@
   <div
     bind:this={boardEl}
     class="board"
-    role="img"
+    role="group"
     aria-label={label}
     style="--frets: {fretNumbers.length}">
     <div class="row head" aria-hidden="true">
@@ -66,16 +105,19 @@
       {#each fretNumbers as fret (fret)}<div>{fret}</div>{/each}
     </div>
     {#each fretData.strings as notes, s (s)}
-      <div class="row" aria-hidden="true">
+      <div class="row">
         {#each notes as note (note.fret)}
           <div class="cell" class:open={note.fret === 0} class:first={note.fret === 1}>
             <button
               type="button"
-              tabindex="-1"
+              tabindex={cellKey(note) === stopKey ? 0 : -1}
               class="fw-dot note {dotClass(note)}"
               data-midi={note.note.midi}
               data-cell={cellKey(note)}
+              aria-label={noteLabel(note)}
               title="Play {note.note.name}"
+              onfocus={() => (focused = cellKey(note))}
+              onkeydown={(event) => onKeydown(event, note)}
               onclick={() => play(note)}>{note.label}</button>
           </div>
         {/each}
@@ -161,6 +203,11 @@
 
   .note:hover {
     filter: brightness(1.12);
+  }
+
+  .note:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 
   .cell .note.is-off:hover {
