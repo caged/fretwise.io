@@ -175,7 +175,7 @@
   <section class="fw-section">
     <SectionHeader
       title="Chords in {title}"
-      lead="The seven triads built on each note of the scale. Play one to hear it, or open it to see every position on the neck." />
+      lead="The seven chords built on each note of the scale. Play one to hear it, or open it to see every position on the neck." />
     <div class="fw-card-grid">
       {#each triads as triad, i (triad.name)}
         <ChordCard

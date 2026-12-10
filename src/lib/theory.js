@@ -230,9 +230,11 @@ export function describeChord(name) {
     .map((note, i) => ({ note, interval: chord.intervals[i] }))
     .filter(({ interval }) => !interval.startsWith("-"));
 
-  const triadTypes = ["major", "minor", "diminished", "augmented"];
+  // "Minor chord", not "minor triad": the shapes we draw are full voicings
+  // with doubled notes, and guitarists read "triad" as a three-string shape.
+  const basicTypes = ["major", "minor", "diminished", "augmented"];
   let typeLabel = chord.type ? capitalize(chord.type) : capitalize(chord.aliases?.[0] ?? "chord");
-  if (triadTypes.includes(chord.type) && pairs.length === 3) typeLabel = `${capitalize(chord.type)} triad`;
+  if (basicTypes.includes(chord.type) && pairs.length === 3) typeLabel = `${capitalize(chord.type)} chord`;
   if (chord.bass) typeLabel = `${typeLabel} over ${prettyName(chord.bass)}`;
 
   const typeWords = chord.type || chord.aliases?.[0] || "";

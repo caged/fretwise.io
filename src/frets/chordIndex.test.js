@@ -17,7 +17,7 @@ describe('chordIndexForRoot', () => {
     const index = chordIndexForRoot('C#');
     expect(index.total).toBe(69);
     expect(index.families.map((f) => f.title)).toEqual([
-      'Triads and power chords',
+      'Major, minor and power chords',
       'Suspended',
       'Sixths and sevenths',
       'Extended',

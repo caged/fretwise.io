@@ -96,7 +96,7 @@ describe('scaleTriads', () => {
 describe('describeChord', () => {
   it('describes C#m in words', () => {
     const d = describeChord('C#m');
-    expect(d.typeLabel).toBe('Minor triad');
+    expect(d.typeLabel).toBe('Minor chord');
     expect(d.spoken).toBe('C sharp minor');
     expect(d.notes).toEqual(['C#', 'E', 'G#']);
     expect(d.intervalPhrase).toBe('a root, a minor third and a perfect fifth');
@@ -104,7 +104,7 @@ describe('describeChord', () => {
 
   it('names a slash chord by its bass', () => {
     const d = describeChord('C#m/A');
-    expect(d.typeLabel).toBe('Minor triad over A');
+    expect(d.typeLabel).toBe('Minor chord over A');
     expect(d.notes).toEqual(['C#', 'E', 'G#']);
   });
 

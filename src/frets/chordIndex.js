@@ -10,7 +10,7 @@ import { splitChordName, getChordFingerings } from './chordFingerings.js';
 
 /** Families in page order. Suffixes not listed here land in "Other". */
 export const CHORD_FAMILIES = [
-  { id: 'triads', title: 'Triads and power chords', suffixes: ['major', 'minor', 'dim', 'aug', '5'] },
+  { id: 'basic', title: 'Major, minor and power chords', suffixes: ['major', 'minor', 'dim', 'aug', '5'] },
   { id: 'suspended', title: 'Suspended', suffixes: ['sus', 'sus2', 'sus4', 'sus2sus4', '7sus4'] },
   {
     id: 'sevenths',
