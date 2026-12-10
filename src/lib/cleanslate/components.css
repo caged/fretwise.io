@@ -58,7 +58,7 @@
 .cs-card__desc { font-size: 16px; line-height: 22px; color: var(--ink-body); margin: calc(-1 * var(--space-2)) 0 0; }
 .cs-card-link { align-self: flex-start; }
 .cs-card--blue .cs-card__media { box-shadow: inset 0 2px 0 var(--accent); }
-.cs-card--blue .cs-card__eyebrow { color: var(--accent); }
+.cs-card--blue .cs-card__eyebrow { color: var(--accent-ink); }
 .cs-card--gold .cs-card__media { box-shadow: inset 0 2px 0 var(--gold); }
 .cs-card--gold .cs-card__eyebrow { color: var(--gold-ink); }
 

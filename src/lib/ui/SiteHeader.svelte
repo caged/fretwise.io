@@ -1,7 +1,7 @@
 <script>
   import { page } from "$app/state";
+  import Logo from "./Logo.svelte";
 
-  // Text wordmark until the logo lands.
   const links = [
     { label: "Scales", href: "/", match: (path) => path === "/" },
     { label: "Chords", href: "/chords", match: (path) => path.startsWith("/chords") },
@@ -10,7 +10,7 @@
 
 <div class="fw-container site-header">
   <nav class="cs-nav" aria-label="Main">
-    <a class="cs-nav__brand" href="/">Fretwise</a>
+    <a class="cs-nav__brand" href="/" aria-label="Fretwise home"><Logo height={28} /></a>
     <div class="cs-nav__links">
       {#each links as link (link.href)}
         <a
@@ -24,6 +24,11 @@
 <style>
   .site-header {
     padding-top: var(--space-4);
+  }
+
+  .site-header :global(.cs-nav__brand) {
+    display: block;
+    line-height: 0;
   }
 
   .site-header :global(.cs-nav) {
