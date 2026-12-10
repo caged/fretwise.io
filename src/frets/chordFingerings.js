@@ -292,9 +292,20 @@ function retunePosition(position, offsets, tuning) {
     .map((fret, i) => (fret === -1 ? null : Note.midi(tuning[i]) + fret))
     .filter((note) => note !== null);
 
+  // chords-db's finger numbers only still fit when every sounding string
+  // moved by the same amount. Uneven shifts (Drop D, Drop C) pull the grip
+  // apart, so the old numbers would send one finger to two frets: drop them
+  // rather than show wrong advice.
+  const sounding = absolute.map((fret, i) => (fret === -1 ? null : offsets[i])).filter((o) => o !== null);
+  const uniformShift = new Set(sounding).size <= 1;
+  const retunedFingers =
+    uniformShift && Array.isArray(fingers)
+      ? fingers.map((finger, i) => (absolute[i] > 0 ? finger : 0))
+      : undefined;
+
   return {
     frets: absolute.map(toRelative),
-    fingers,
+    fingers: retunedFingers,
     barres: absoluteBarres.map(toRelative),
     baseFret: newBaseFret,
     capo: capo && absoluteBarres.length > 0,

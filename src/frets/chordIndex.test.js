@@ -111,3 +111,21 @@ describe('relatedChords', () => {
     expect(relatedChords('xyz')).toEqual([]);
   });
 });
+
+describe('finger numbers in other tunings', () => {
+  const DROP_D = ['D2', 'A2', 'D3', 'G3', 'B3', 'E4'];
+  const HALF_DOWN = ['Eb2', 'Ab2', 'Db3', 'Gb3', 'Bb3', 'Eb4'];
+
+  it('drops them when strings shift by different amounts', () => {
+    // F's first barre shape: the low string moves two frets in Drop D, the
+    // rest stay put, so the barre's finger 1 no longer covers both.
+    const shapes = getChordVariations('F', DROP_D).positions;
+    const moved = shapes.find((shape) => shape.fingers.find(([string]) => string === 6)?.[1] !== 'x');
+    expect(moved.fingerNumbers).toBeUndefined();
+  });
+
+  it('keeps them when every string shifts together', () => {
+    const [first] = getChordVariations('C#m', HALF_DOWN).positions;
+    expect(first.fingerNumbers).toEqual(getChordVariations('C#m').positions[0].fingerNumbers);
+  });
+});
