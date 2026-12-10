@@ -59,7 +59,8 @@
   const keyHref = (key) => `/?${new URLSearchParams({ key: key.tonic, scale: key.mode }).toString()}`;
 
   function playChord() {
-    if (positions[0]?.midi) player.play(positions[0].midi, 15);
+    // Lights the dots on the Position 1 card, the shape that sounds.
+    if (positions[0]?.midi) player.play(positions[0].midi, 15, { source: positions[0] });
   }
 </script>
 

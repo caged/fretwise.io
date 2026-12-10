@@ -1,4 +1,6 @@
 <script>
+  import { onNoteOn } from "../noteEvents.js";
+  import { pulseHalo } from "../pulse.js";
   import { FRET_WINDOW } from "../../frets/chordFingerings.js";
   import { prettyName } from "../theory.js";
 
@@ -13,8 +15,12 @@
    * Triad shapes (frets/triads.js) carry `labels` and `roles` per string:
    * dots then show the degree (R, ♭3, 5) instead of a finger, roots in ink and
    * the other tones in the accent colour, and `showMutes: false` leaves out the X marks.
+   *
+   * When a note-on arrives whose `source` is this shape (or `source`, if
+   * given), the dot for that note pulses: `shape.midi` lists the sounding
+   * strings low to high, so the event's index picks the string.
    */
-  let { shape, label, stringNotes = [], frets = FRET_WINDOW } = $props();
+  let { shape, label, stringNotes = [], frets = FRET_WINDOW, source = undefined } = $props();
 
   const GAP_X = 22;
   const GAP_Y = 28;
@@ -65,9 +71,27 @@
       hidden: typeof fret === "number" && fret > 0 && covered(stringNumber, fret),
     })),
   );
+
+  // One halo per sounding string, in shape.midi order (low string first).
+  const halos = $derived(
+    marks
+      .filter((mark) => typeof mark.fret === "number")
+      .map((mark) => ({ x: mark.x, y: mark.fret === 0 ? 20 : yFor(mark.fret), r: mark.fret === 0 && !mark.role ? 6 : 9 })),
+  );
+
+  let svgEl = $state();
+
+  $effect(() =>
+    onNoteOn((event) => {
+      if (!svgEl || event.source == null || event.source !== (source ?? shape)) return;
+      const halo = svgEl.querySelector(`[data-halo="${event.index}"]`);
+      if (halo) pulseHalo(halo);
+    }),
+  );
 </script>
 
 <svg
+  bind:this={svgEl}
   viewBox="0 0 {width} {height}"
   role="img"
   aria-label={label}
@@ -77,6 +101,10 @@
   {/each}
   {#each Array(count) as _, i (i)}
     <line x1={LEFT + i * GAP_X} y1={TOP} x2={LEFT + i * GAP_X} y2={bottom} />
+  {/each}
+
+  {#each halos as halo, i (i)}
+    <circle class="halo" data-halo={i} cx={halo.x} cy={halo.y} r={halo.r} />
   {/each}
 
   {#if base === 1}
@@ -129,6 +157,14 @@
   line {
     stroke: currentColor;
     stroke-width: 1;
+  }
+
+  .halo {
+    fill: var(--accent);
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    pointer-events: none;
   }
 
   .nut,
