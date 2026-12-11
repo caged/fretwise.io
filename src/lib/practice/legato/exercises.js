@@ -207,7 +207,8 @@ export function articulate(notes, technique = "legato") {
       stroke = unit !== null && Number.isFinite(unit) ? (unit % 2 === 0 ? "down" : "up") : stroke === "down" ? "up" : "down";
       return { how: "pick", stroke };
     }
-    const newString = i === 0 || prev.string !== note.string || prev.fret === note.fret;
+    // A held note ends a phrase, so the next one is picked even on the same string.
+    const newString = i === 0 || prev.string !== note.string || prev.fret === note.fret || prev.div === 1;
     if (!newString) return { how: note.fret > prev.fret ? "hammer" : "pull", stroke: null };
     if (technique === "hybrid" && i > 0 && note.string > prev.string) return { how: "finger", stroke: null };
     return { how: "pick", stroke: technique === "hybrid" ? "down" : null };

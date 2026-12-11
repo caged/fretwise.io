@@ -190,9 +190,13 @@ export function createLead({ ctx, master, room }, { volume = 0.5 } = {}) {
     const how = note.how ?? "pick";
     const voice = voices.get(note.string);
 
-    if ((how === "hammer" || how === "pull") && voice) {
+    if ((how === "hammer" || how === "pull") && voice && alive(voice, t)) {
       // Same vibration, new length of string.
-      voice.source.playbackRate.setValueAtTime(rateFor(note.midi, voice.base), t);
+      const rate = rateFor(note.midi, voice.base);
+      voice.used += (t - voice.since) * voice.rate;
+      voice.since = t;
+      voice.rate = rate;
+      voice.source.playbackRate.setValueAtTime(rate, t);
       voice.layers.forEach((layer) => damp(layer, t, 0.02));
       voice.layers = [];
       if (how === "hammer") {
@@ -213,7 +217,25 @@ export function createLead({ ctx, master, room }, { volume = 0.5 } = {}) {
     const gain = how === "pick" ? 1 : how === "finger" ? 0.9 : 0.7;
     const tone = how === "pick" ? null : how === "finger" ? 4200 : 2600;
     const node = startSource(note.midi, t, gain, tone);
-    voices.set(note.string, { ...node, base: note.midi, layers: [] });
+    voices.set(note.string, {
+      ...node,
+      base: note.midi,
+      layers: [],
+      // How much of the buffer has played (in buffer seconds) by `since`, at `rate`.
+      used: 0,
+      since: t,
+      rate: 1,
+    });
+  }
+
+  /**
+   * Whether a voice still has string left to slur on at `when`: a higher
+   * fret plays its buffer faster, so a long run of slurs can reach the end.
+   * Near the end, the next slur starts a fresh (soft, dark) note instead.
+   */
+  function alive(voice, when) {
+    const used = voice.used + (when - voice.since) * voice.rate;
+    return used < voice.source.buffer.duration - 0.6;
   }
 
   /** Renders notes ahead of time so a later `play` doesn't wait on synthesis. */

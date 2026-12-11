@@ -140,6 +140,14 @@ describe("buildWorkout", () => {
     expect(bars[2].notes.slice(7, 12).map((n) => n.how)).toEqual(["hammer", "hammer", "pull", "pull", "hammer"]);
   });
 
+  it("picks again after a held note, even on the same string", () => {
+    const { bars } = buildWorkout({ workout: "top", tonic: "A", scale: "minor" });
+    // Turns ends on a held high E note and starts again on the high E.
+    const turns = bars.filter((b) => b.pattern === 1);
+    expect(turns[1].notes.at(-1)).toMatchObject({ string: 5, div: 1 });
+    expect(turns[2].notes[0]).toMatchObject({ string: 5, how: "pick" });
+  });
+
   it("puts the low-string workout three strings down", () => {
     const top = buildWorkout({ workout: "top" });
     const low = buildWorkout({ workout: "low" });
