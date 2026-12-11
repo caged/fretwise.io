@@ -6,6 +6,7 @@
   import PracticeSetup from "$lib/practice/PracticeSetup.svelte";
   import PracticePlayer from "$lib/practice/PracticePlayer.svelte";
   import PracticeNav from "$lib/practice/PracticeNav.svelte";
+  import { practiceKeys } from "$lib/practice/keys.js";
 
   const { player } = getContext("app");
 
@@ -125,6 +126,15 @@
     if (transport.playing) follow();
   }
 
+  /** Space bar: start the session from setup, then play or pause it. */
+  const handleKeys = practiceKeys({
+    toggle: () => {
+      if (!transport) return;
+      if (view === "setup") start();
+      else toggle();
+    },
+  });
+
   function setup() {
     stopAll();
     view = "setup";
@@ -135,6 +145,8 @@
 <svelte:head>
   <title>Practice chord progressions · Fretwise</title>
 </svelte:head>
+
+<svelte:window onkeydown={handleKeys} />
 
 {#if view === "setup"}
   <PracticeNav />

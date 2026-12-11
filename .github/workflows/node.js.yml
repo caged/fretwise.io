@@ -26,7 +26,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        # Without --with-deps: that runs apt-get update, which fails while the
+        # runner's packages.microsoft.com source returns 403. The unit tests run
+        # in jsdom, so the browser's system packages aren't needed here.
+        run: npx playwright install chromium
       - name: Build
         run: npm run build --if-present
       - name: Run tests

@@ -93,7 +93,6 @@
 </script>
 
 <section class="hero">
-  <p class="eyebrow">Practice</p>
   <h1 class="fw-display">Chord progressions</h1>
   <p class="fw-lead">
     Pick a key and a progression. Fretwise plays it strummed, then as arpeggios, then mixes the two, with the
@@ -276,14 +275,6 @@
     max-width: 720px;
   }
 
-  .eyebrow {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 600;
-    color: var(--accent-ink);
-  }
 
   .layout {
     display: flex;

@@ -6,6 +6,7 @@
   import Segmented from "$lib/ui/Segmented.svelte";
   import LegatoTab, { tabLines } from "$lib/practice/legato/LegatoTab.svelte";
   import { createLoop } from "$lib/practice/legato/loop.js";
+  import { practiceKeys } from "$lib/practice/keys.js";
   import {
     EXERCISES,
     SCALES,
@@ -33,7 +34,7 @@
   let mix = $state(0.3);
   let click = $state(false);
   let countIn = $state(true);
-  /** Tempo and best smooth tempo per exercise and technique: { "ladder:legato": { bpm, best } } */
+  /** Tempo per exercise and technique: { "ladder:legato": { bpm } } */
   let tempos = $state({});
 
   let playing = $state(false);
@@ -45,7 +46,6 @@
   const lines = $derived(tabLines(built.bars));
   const slot = $derived(`${exerciseId}:${technique}`);
   const bpm = $derived(tempos[slot]?.bpm ?? exercise.startBpm);
-  const best = $derived(tempos[slot]?.best ?? null);
   const techniqueInfo = $derived(TECHNIQUES.find((t) => t.id === technique));
   const keyName = $derived(`${prettyName(tonic)} ${scale}`);
   const fretRange = $derived.by(() => {
@@ -98,17 +98,11 @@
     }
   });
 
-  function setTempo(value, { smooth = false } = {}) {
-    const next = Math.max(MIN_BPM, Math.min(MAX_BPM, value));
-    const record = tempos[slot] ?? { bpm, best: null };
-    tempos[slot] = {
-      bpm: next,
-      best: smooth ? Math.max(record.best ?? 0, bpm) : record.best,
-    };
+  function setTempo(value) {
+    tempos[slot] = { bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, value)) };
   }
 
-  /** "That was smooth": log this tempo as a best and go up 10. */
-  const stepUp = () => setTempo(bpm + STEP, { smooth: true });
+  const stepUp = () => setTempo(bpm + STEP);
   const stepDown = () => setTempo(bpm - STEP);
   const restart = () => setTempo(exercise.startBpm);
 
@@ -200,17 +194,7 @@
     return `${first === last ? `Bar ${first}` : `Bars ${first}–${last}`} · ${divs}`;
   };
 
-  const handleKeys = (event) => {
-    if (event.target.closest("input, select, textarea, button, a")) return;
-    if (event.key === " ") {
-      event.preventDefault();
-      toggle();
-    } else if (event.key === "+" || event.key === "=") {
-      stepUp();
-    } else if (event.key === "-") {
-      stepDown();
-    }
-  };
+  const handleKeys = practiceKeys({ toggle: () => loop && toggle(), faster: stepUp, slower: stepDown });
 </script>
 
 <svelte:head>
@@ -222,7 +206,6 @@
 <PracticeNav />
 
 <section class="hero">
-  <p class="eyebrow">Practice</p>
   <h1 class="fw-display">Legato</h1>
   <p class="fw-lead">
     Hammer-ons and pull-offs over a backing band. Start slow, loop it until it's smooth, then step up 10 BPM.
@@ -292,17 +275,12 @@
   </div>
 
   <div class="tempo" role="group" aria-label="Tempo">
-    <button type="button" class="cs-btn cs-btn--secondary step" onclick={stepDown} disabled={bpm <= MIN_BPM}>−{STEP}</button>
+    <button type="button" class="cs-btn cs-btn--secondary step" aria-label="Slower by {STEP} BPM" onclick={stepDown} disabled={bpm <= MIN_BPM}>−{STEP}</button>
     <div class="bpm" aria-live="polite">
       <span class="bpm-value">{bpm}</span>
       <span class="fw-muted">BPM{#if pendingTempo} · next bar{/if}</span>
     </div>
-    <button
-      type="button"
-      class="cs-btn cs-btn--primary step"
-      onclick={stepUp}
-      disabled={bpm >= MAX_BPM}
-      title="Logs this tempo as smooth and goes up 10 BPM">Smooth · +{STEP}</button>
+    <button type="button" class="cs-btn cs-btn--secondary step" aria-label="Faster by {STEP} BPM" onclick={stepUp} disabled={bpm >= MAX_BPM}>+{STEP}</button>
   </div>
 
   <div class="toggles">
@@ -323,7 +301,6 @@
 
 <div class="ladder">
   <span class="fw-muted">Start at <strong>{exercise.startBpm}</strong></span>
-  <span class="fw-muted">Smooth so far: <strong>{best ? `${best} BPM` : "not yet"}</strong></span>
   {#if bpm !== exercise.startBpm}
     <button type="button" class="cs-btn cs-btn--link" onclick={restart}>Back to {exercise.startBpm} BPM</button>
   {/if}
@@ -389,14 +366,6 @@
     max-width: 720px;
   }
 
-  .eyebrow {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 600;
-    color: var(--accent-ink);
-  }
 
   h2 {
     margin: 0;
