@@ -51,6 +51,9 @@
   const DIM_AT = point(R_IN - 16, 60);
   const ring = Array.from({ length: 12 }, (_, k) => k * 30);
   const isMajor = $derived(mode === "major");
+  // The dashed cell two steps clockwise holds the key's diminished chord
+  // (vii° of the major, ii° of its relative minor): same root, so show it as °.
+  const dimIndex = $derived((index + 2) % 12);
   const numerals = $derived(
     isMajor
       ? { outer: ["IV", "I", "V"], inner: ["ii", "vi", "iii"], dim: "vii°" }
@@ -95,13 +98,16 @@
         <span class="key-name">{prettyName(key.major)}</span>
         <span class="key-sig">{key.signature.short}</span>
       </button>
+      {@const dim = key.index === dimIndex}
       <button
         type="button"
         class="key minor"
+        class:is-dim={dim}
         style={place(172, deg)}
-        aria-label="{prettyName(key.minor.slice(0, -1))} minor"
+        aria-label="{prettyName(key.minor.slice(0, -1))} minor{dim ? `, the ${numerals.dim} chord here is ${prettyName(key.minor.slice(0, -1))} diminished` : ''}"
         aria-pressed={!isMajor && key.index === index}
-        onclick={() => onpick(key.index, "minor")}>{prettyName(key.minor)}</button>
+        onclick={() => onpick(key.index, "minor")}
+        >{dim ? `${prettyName(key.minor.slice(0, -1))}°` : prettyName(key.minor)}</button>
     {/each}
   </div>
 

@@ -75,17 +75,23 @@
 </div>
 
 <style>
+  /* Seven slots share whatever width the panel gives, up to 56px each. */
   .carousel {
-    --cw: 56px;
     --gap: 8px;
-    width: calc(7 * var(--cw) + 6 * var(--gap));
-    max-width: 100%;
+    width: 100%;
+    max-width: calc(7 * 56px + 6 * 8px);
     overflow: hidden;
+    container-type: inline-size;
   }
 
-  @media (max-width: 480px) {
-    .carousel {
-      --cw: 40px;
+  .track,
+  .degrees {
+    --cw: calc((100cqi - 6 * var(--gap)) / 7);
+  }
+
+  @container (max-width: 360px) {
+    .track,
+    .degrees {
       --gap: 5px;
     }
   }
@@ -108,7 +114,7 @@
     background: var(--surface-subtle);
     color: var(--ink);
     font-family: var(--font-display);
-    font-size: 18px;
+    font-size: clamp(14px, 4.4cqi, 18px);
     font-weight: 600;
     transition:
       left 650ms cubic-bezier(0.4, 0, 0.2, 1),
