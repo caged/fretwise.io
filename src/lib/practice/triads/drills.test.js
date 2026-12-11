@@ -121,6 +121,21 @@ describe("buildDrill", () => {
     }
   });
 
+  it("keeps every quality change to one fret, even where a low shape would need an open string", () => {
+    for (const root of ROOTS) {
+      for (const set of STRING_SETS) {
+        for (const inv of INVERSIONS) {
+          const bars = buildDrill({ drill: "quality", ...options, root, set: set.id, inversion: inv.id });
+          for (let i = 0; i < bars.length; i++) {
+            const a = bars[i].voicing.frets;
+            const b = bars[(i + 1) % bars.length].voicing.frets;
+            expect(Math.max(...a.map((f, s) => Math.abs(f - b[s])))).toBeLessThanOrEqual(1);
+          }
+        }
+      }
+    }
+  });
+
   it("leaves out a quality whose shape is too wide, without repeating a chord", () => {
     const bars = buildDrill({ drill: "quality", ...options, set: "Strings 5–3" });
     expect(bars.map((b) => b.chord)).toEqual(["C", "Cm", "C", "Caug"]);

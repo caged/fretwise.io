@@ -282,15 +282,28 @@ function climb({ root, quality, set }) {
 const QUALITY_TOUR = ["major", "minor", "dim", "minor", "major", "aug"];
 
 function qualities({ root, set, inversion }) {
-  let previous = null;
-  const tour = QUALITY_TOUR.map((q) => {
-    const v = nearest(triadShape(chordName(root, q), set, inversion), previous ? middle(previous) : HOME - 2);
+  const shapes = QUALITY_TOUR.map((q) => triadShape(chordName(root, q), set, inversion));
+  // Try the tour at each place the major shape sits and keep the one that
+  // moves least, loop included, so no change forces an octave jump (C#
+  // second inversion on the top strings fits at the 13th fret, not the 1st).
+  const tours = (shapes[0]?.placements ?? []).map((home) => {
+    let previous = { frets: home };
     // A shape too stretched to play (a root-position diminished triad on the
     // low strings) is left out, and the tour goes on without it.
-    if (v) previous = v;
-    return v;
+    const tour = shapes.map((triad) => {
+      const v = nearest(triad, middle(previous));
+      if (v) previous = v;
+      return v;
+    });
+    const kept = tour.filter(Boolean).filter((v, i, all) => v.name !== all[(i + 1) % all.length].name);
+    const cost = kept.reduce((sum, v, i) => {
+      const next = kept[(i + 1) % kept.length];
+      return sum + v.frets.reduce((a, f, s) => a + Math.abs(f - next.frets[s]), 0);
+    }, 0);
+    return { kept, cost: cost + Math.abs(middle(kept[0]) - HOME) / 100 };
   });
-  return tour.filter(Boolean).filter((v, i, all) => v.name !== all[(i + 1) % all.length].name);
+  if (!tours.length) return [];
+  return tours.reduce((a, b) => (b.cost < a.cost ? b : a)).kept;
 }
 
 function sets({ root, quality, inversion }) {
