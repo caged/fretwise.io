@@ -98,16 +98,8 @@
     const previous = enabled[enabled.findIndex((s) => s.id === current.stage) - 1];
     const back = previous ? { label: `Repeat ${previous.id === "strum" ? "strumming" : "arpeggios"}`, stage: previous.id } : null;
     const number = enabled.findIndex((s) => s.id === current.stage) + 1;
-    if (current.stage === "arpeggio") {
-      const how = {
-        updown: "bass note on the beat, then up the top strings and back down in eighth notes",
-        up: "bass note on the beat, then up the top strings in eighth notes",
-        travis: "the thumb alternates bass strings on the beat while the fingers pick the top strings between",
-      }[settings.stages.arpeggio.pattern];
-      return { number, title: "Now arpeggios", text: `Same chords, one string at a time: ${how}.`, back };
-    }
-    const how = settings.stages.mixed.pattern === "random" ? "at random, bar by bar" : "every other bar";
-    return { number, title: "Now mix them", text: `Strumming and arpeggios swap ${how}. The tab marks each bar.`, back };
+    const title = current.stage === "arpeggio" ? "Now arpeggios" : "Now mix them";
+    return { number, title, back };
   });
 
   function startOf(stageId) {
@@ -153,7 +145,6 @@
     <h1 class="title">{title}</h1>
     <div class="meta">
       <span class="fw-tag">{STYLE_TITLES[settings.style]}</span>
-      <span class="fw-tag">{bpm} BPM</span>
       <span class="fw-muted">{bars.length} bars · {stageMeta}</span>
     </div>
   </div>
@@ -195,7 +186,6 @@
     <span class="banner-number">{banner.number}</span>
     <div class="banner-text">
       <p class="banner-title">{banner.title}</p>
-      <p>{banner.text}</p>
     </div>
     {#if banner.back}
       <button type="button" class="cs-btn cs-btn--secondary" onclick={() => onseek(startOf(banner.back.stage))}>{banner.back.label}</button>
@@ -226,8 +216,7 @@
 </ol>
 
 {#if line}
-  <section class="chords" aria-labelledby="chords-title">
-    <h2 id="chords-title">Chords in this line</h2>
+  <section class="chords" aria-label="Chords in this line">
     <div class="chord-grid" style="--cols: {line.bars.length}">
       {#each line.bars as bar (bar.index)}
         {@const isNow = bar.index === current.index}
@@ -244,9 +233,11 @@
           <span class="chord-diagram">
             <ChordDiagram shape={bar.voicing.shape} label="{prettyName(bar.chord)}, {bar.voicing.label}" />
           </span>
-          <span class="fw-muted">
-            Bar {bar.index + 1}{#if settings.style !== "open" || bar.voicing.label !== "Open"} · {bar.voicing.label}{/if}{#if bar.voicing.set}, {bar.voicing.set.toLowerCase()}{/if}
-          </span>
+          {#if settings.style !== "open" || bar.voicing.label !== "Open"}
+            <span class="fw-muted">
+              {bar.voicing.label}{#if bar.voicing.set}, {bar.voicing.set.toLowerCase()}{/if}
+            </span>
+          {/if}
         </button>
       {/each}
     </div>
@@ -256,7 +247,6 @@
 <section class="tab" aria-labelledby="tab-title" bind:this={tabEl}>
   <div class="tab-head">
     <h2 id="tab-title">Tab</h2>
-    <span class="fw-muted">Arrows show strum direction · click a bar to play from it</span>
   </div>
   {#each lines as l, i (i)}
     {@const state = i < lineIndex ? "done" : i === lineIndex ? "now" : "next"}

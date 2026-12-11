@@ -59,7 +59,7 @@
   const beat = $derived(position ? Math.floor(position.beat) : -1);
   const pendingTempo = $derived(playing && position && position.bpm !== bpm);
   const status = $derived.by(() => {
-    if (!playing) return `${built.bars.length} bars, on repeat`;
+    if (!playing) return "";
     if (!position) return "Starting…";
     if (position.countIn) return `Count-in, beat ${beat + 1}`;
     if (!currentBar) return "Starting…";
@@ -314,7 +314,6 @@
     </div>
     {#each lines as line, i (i)}
       <div class="line" data-line={i}>
-        <p class="fw-muted line-head">{lineLabel(line)}</p>
         <LegatoTab
           bars={line}
           playhead={i === lineIndex && position ? { bar: position.bar, beat: position.beat } : null}
@@ -567,10 +566,6 @@
   .line {
     margin-bottom: var(--space-6);
     scroll-margin-top: 140px;
-  }
-
-  .line-head {
-    margin: 0 0 var(--space-1);
   }
 
   .notes {

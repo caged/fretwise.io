@@ -139,7 +139,6 @@
     <section aria-labelledby="step-voicing">
       <div class="step-head">
         <h2 id="step-voicing"><span>2</span> Voicing</h2>
-        <p>How each chord is fingered. Shown here for {prettyName(tonicChord)}.</p>
       </div>
       <div class="grid grid--5">
         {#each VOICING_STYLES as style (style.id)}
@@ -159,7 +158,6 @@
     <section aria-labelledby="step-routine">
       <div class="step-head">
         <h2 id="step-routine"><span>3</span> Routine</h2>
-        <p>Stages play in order. Turn one off to skip it.</p>
       </div>
       {#each STAGES as stage, i (stage.id)}
         {@const config = settings.stages[stage.id]}
@@ -216,7 +214,6 @@
 
   <aside class="summary" aria-label="Session summary">
     <div>
-      <p class="fw-muted summary-eyebrow">Your session</p>
       <p class="summary-title">{preset.title} in {prettyName(key.tonic)}</p>
     </div>
     <div class="summary-chords">
@@ -483,12 +480,6 @@
     padding: var(--space-6);
     border-radius: var(--radius-lg);
     background: var(--surface-subtle);
-  }
-
-  .summary-eyebrow {
-    margin: 0;
-    font-family: var(--font-display);
-    font-weight: 600;
   }
 
   .summary-title {
