@@ -7,6 +7,7 @@ import {
   intervalRole,
   romanNumeral,
   scaleTriads,
+  diminishedLast,
   intervalWords,
   describeChord,
   positionTitle,
@@ -65,6 +66,25 @@ describe('romanNumeral', () => {
     expect(romanNumeral(1, 'Minor')).toBe('ii');
     expect(romanNumeral(6, 'Diminished')).toBe('vii°');
     expect(romanNumeral(2, 'Augmented')).toBe('III+');
+  });
+});
+
+describe('diminishedLast', () => {
+  it('moves the diminished chord of C minor to the end', () => {
+    expect(diminishedLast(scaleTriads(Scale.get('C minor'))).map((t) => t.numeral)).toEqual([
+      'i', 'III', 'iv', 'v', 'VI', 'VII', 'ii°',
+    ]);
+  });
+
+  it('leaves major, where vii° is already last, unchanged', () => {
+    const triads = scaleTriads(Scale.get('G major'));
+    expect(diminishedLast(triads)).toEqual(triads);
+  });
+
+  it('keeps a diminished tonic first', () => {
+    const order = diminishedLast(scaleTriads(Scale.get('B locrian'))).map((t) => t.numeral);
+    expect(order[0]).toBe('i°');
+    expect(order).toHaveLength(7);
   });
 });
 

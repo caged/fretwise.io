@@ -159,11 +159,22 @@ export function scaleTriads(scale) {
     const chord = Chord.get(name);
     return {
       name,
+      quality: chord.quality,
       numeral: romanNumeral(degree, chord.quality),
       fn: degreeName(degree, seventh),
       notes: chord.notes,
     };
   });
+}
+
+/**
+ * Scale chords for display: the same list with any diminished chord moved
+ * to the end, so the major and minor chords lead. The tonic stays first even
+ * when it is diminished (locrian).
+ */
+export function diminishedLast(triads) {
+  const isMoved = (triad, i) => i > 0 && triad.quality === "Diminished";
+  return [...triads.filter((t, i) => !isMoved(t, i)), ...triads.filter(isMoved)];
 }
 
 /**

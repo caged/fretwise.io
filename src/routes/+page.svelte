@@ -20,6 +20,7 @@
     capitalize,
     prettyName,
     scaleTriads,
+    diminishedLast,
     tuningPhrase,
   } from "$lib/theory.js";
 
@@ -110,7 +111,7 @@
         ),
   );
 
-  const triads = $derived(scaleTriads(scaleObj));
+  const triads = $derived(diminishedLast(scaleTriads(scaleObj)));
   const title = $derived(`${prettyName(key)} ${scale}`);
 
   const tuningOptions = [...tunings.keys()].map((name) => ({ value: name, label: name }));
