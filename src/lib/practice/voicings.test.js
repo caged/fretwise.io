@@ -8,6 +8,7 @@ import {
   triadInversion,
   voicePass,
   styleForPass,
+  triadSetForPass,
 } from "./voicings.js";
 
 const frets = (v) => v.notes.map((n) => `${n.string}:${n.fret}`).join(" ");
@@ -96,6 +97,21 @@ describe("voicePass", () => {
     expect(voicePass(["G"], "mix", 1)[0].style).toBe("barre");
   });
 
+  it("moves triads to the next string set each pass", () => {
+    const strings = (pass) => voicePass(["G", "D", "Em", "C"], "triads", pass).map((v) => v.notes.map((n) => n.string));
+    expect(strings(0).every((s) => s.join() === "3,4,5")).toBe(true);
+    expect(strings(1).every((s) => s.join() === "2,3,4")).toBe(true);
+    expect(strings(2).every((s) => s.join() === "1,2,3")).toBe(true);
+    expect(strings(3).every((s) => s.join() === "0,1,2")).toBe(true);
+    expect(strings(4).every((s) => s.join() === "3,4,5")).toBe(true);
+    expect(voicePass(["G"], "triads", 1)[0].set).toBe("Strings 4–2");
+  });
+
+  it("moves on a set each time a mix comes round to triads", () => {
+    expect([2, 5, 8].map((p) => triadSetForPass("mix", p))).toEqual(["Strings 3–1", "Strings 4–2", "Strings 5–3"]);
+    expect(voicePass(["G"], "mix", 5)[0].set).toBe("Strings 4–2");
+  });
+
   it("drills one inversion per pass", () => {
     expect(voicePass(["G", "C"], "inversions", 0)[0].label).toBe("Triad, root position");
     expect(voicePass(["G", "C"], "inversions", 1)[0].label).toBe("Triad, 1st inversion");
@@ -107,8 +123,8 @@ describe("voicePass", () => {
     const { ROOTS } = await import("../theory.js");
     for (const key of ROOTS) {
       for (const preset of PRESETS) {
-        for (const style of ["triads", "inversions", "open", "barre"]) {
-          for (const v of voicePass(progressionBars(key, preset), style, 0)) {
+        for (const [style, pass] of [["triads", 0], ["triads", 1], ["triads", 2], ["triads", 3], ["inversions", 0], ["open", 0], ["barre", 0]]) {
+          for (const v of voicePass(progressionBars(key, preset), style, pass)) {
             expect(v, `${key} ${preset.id} ${style}`).toBeTruthy();
             expect(v.notes.length, `${key} ${preset.id} ${style} ${v.name}`).toBeGreaterThanOrEqual(3);
           }
