@@ -168,6 +168,15 @@ function diagramShape(template, strings, frets) {
  * @param {string} inversion - "root", "first" or "second"
  */
 export function triadShape(name, setId, inversion) {
+  const key = `${name}|${setId}|${inversion}`;
+  if (!shapeCache.has(key)) shapeCache.set(key, buildShape(name, setId, inversion));
+  return shapeCache.get(key);
+}
+
+/** Shapes are pure and few (48 triads × 4 sets × 3 inversions), so each is worked out once. */
+const shapeCache = new Map();
+
+function buildShape(name, setId, inversion) {
   const group = triadInversions(name, TUNING).find((g) => g.id === inversion);
   const template = group?.shapes.find((s) => s.set === setId)?.shape;
   if (!template) return null;
