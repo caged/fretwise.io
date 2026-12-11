@@ -80,27 +80,9 @@
       : inversion,
   );
 
-  const setInfo = $derived(STRING_SETS.find((s) => s.id === set));
   const shapeName = (v) => `${INVERSION_SHORT[v.inversion]}, strings ${STRING_SETS.find((s) => s.id === v.set).short}`;
   const fretName = (v) => `${ordinal(v.low)} fret`;
 
-  const summary = $derived.by(() => {
-    const q = QUALITIES.find((x) => x.id === quality).title.toLowerCase();
-    const inv = INVERSIONS.find((i) => i.id === usedInversion).title.toLowerCase();
-    const strings = `strings ${setInfo.short} (${setInfo.names})`;
-    switch (drillId) {
-      case "around":
-        return `${prettyName(root)} ${q}, ${inv} on ${strings}, then the same shape in every key.`;
-      case "climb":
-        return `${prettyName(chordName(root, quality))} on ${strings}, from its lowest shape up the neck and back.`;
-      case "nearest":
-        return `${q[0].toUpperCase() + q.slice(1)} triads on ${strings}, starting from ${prettyName(root)} in ${inv}.`;
-      case "quality":
-        return `${prettyName(root)}, ${inv} on ${strings}, changing quality in place.`;
-      default:
-        return `${prettyName(chordName(root, quality))}, ${inv}, on each string set in turn.`;
-    }
-  });
 
   // ---- remembering where you got to ----
 
@@ -231,13 +213,12 @@
   </p>
 </section>
 
-<section class="pick" aria-labelledby="drill-title">
-  <h2 id="drill-title">Drill</h2>
+<section class="pick" aria-labelledby="exercise-title">
+  <h2 id="exercise-title">Exercise</h2>
   <div class="drills">
-    {#each DRILLS as option, i (option.id)}
+    {#each DRILLS as option (option.id)}
       <button type="button" class="fw-option" aria-pressed={drillId === option.id} onclick={() => (drillId = option.id)}>
         <span class="option-head">
-          <span class="option-number">{i + 1}</span>
           <span class="option-title">{option.title}</span>
         </span>
         <span class="fw-tag">{option.tag}</span>
@@ -278,13 +259,12 @@
     <span class="fw-label">Sound</span>
     <Segmented options={soundOptions} bind:value={sound} label="How each chord sounds" />
   </div>
-  <p class="fw-muted settings-note">
-    {summary} One shape a bar, on repeat.
-    {#if usedInversion !== inversion}
+  {#if usedInversion !== inversion}
+    <p class="fw-muted settings-note">
       {INVERSIONS.find((i) => i.id === inversion).title} {QUALITIES.find((q) => q.id === quality).title.toLowerCase()} is too wide
       a stretch on these strings, so this uses {INVERSIONS.find((i) => i.id === usedInversion).title.toLowerCase()}.
-    {/if}
-  </p>
+    </p>
+  {/if}
 </section>
 
 <div class="transport" role="group" aria-label="Playback">
@@ -376,7 +356,6 @@
   <section class="sequence" aria-labelledby="sequence-title">
     <div class="section-head">
       <h2 id="sequence-title">{drill.title}</h2>
-      <span class="fw-muted">{bars.length} bars · loops back to bar 1</span>
     </div>
     <ol class="bars">
       {#each bars as bar (bar.index)}
@@ -398,7 +377,6 @@
 <section class="library" aria-labelledby="library-title">
   <div class="section-head">
     <h2 id="library-title">The twelve {prettyName(chordName(root, quality))} shapes</h2>
-    <span class="fw-muted">Pick one to drill it</span>
   </div>
   <div class="grid" role="table" aria-label="Triad shapes by inversion and string set">
     <div role="row" class="grid-row grid-head">
@@ -460,7 +438,6 @@
     max-width: 720px;
   }
 
-
   h2 {
     margin: 0;
     font-family: var(--font-display);
@@ -498,28 +475,6 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-  }
-
-  .option-number {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    flex: none;
-    border-radius: 50%;
-    border: 1.5px solid var(--line-control);
-    box-sizing: border-box;
-    font-family: var(--font-display);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink-body);
-  }
-
-  .fw-option[aria-pressed="true"] .option-number {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
   }
 
   .option-title {

@@ -102,7 +102,7 @@
 </section>
 
 <section class="fw-section">
-  <SectionHeader title="Every {prettyRoot} chord" lead="{index.total} chord types for {prettyRoot}, grouped by family." />
+  <SectionHeader title="Every {prettyRoot} chord" />
   <div class="families">
     {#each index.families as family (family.id)}
       <div class="family">

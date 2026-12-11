@@ -98,16 +98,8 @@
     const previous = enabled[enabled.findIndex((s) => s.id === current.stage) - 1];
     const back = previous ? { label: `Repeat ${previous.id === "strum" ? "strumming" : "arpeggios"}`, stage: previous.id } : null;
     const number = enabled.findIndex((s) => s.id === current.stage) + 1;
-    if (current.stage === "arpeggio") {
-      const how = {
-        updown: "bass note on the beat, then up the top strings and back down in eighth notes",
-        up: "bass note on the beat, then up the top strings in eighth notes",
-        travis: "the thumb alternates bass strings on the beat while the fingers pick the top strings between",
-      }[settings.stages.arpeggio.pattern];
-      return { number, title: "Now arpeggios", text: `Same chords, one string at a time: ${how}.`, back };
-    }
-    const how = settings.stages.mixed.pattern === "random" ? "at random, bar by bar" : "every other bar";
-    return { number, title: "Now mix them", text: `Strumming and arpeggios swap ${how}. The tab marks each bar.`, back };
+    const title = current.stage === "arpeggio" ? "Now arpeggios" : "Now mix them";
+    return { number, title, back };
   });
 
   function startOf(stageId) {
@@ -153,7 +145,6 @@
     <h1 class="title">{title}</h1>
     <div class="meta">
       <span class="fw-tag">{STYLE_TITLES[settings.style]}</span>
-      <span class="fw-tag">{bpm} BPM</span>
       <span class="fw-muted">{bars.length} bars · {stageMeta}</span>
     </div>
   </div>
@@ -195,7 +186,6 @@
     <span class="banner-number">{banner.number}</span>
     <div class="banner-text">
       <p class="banner-title">{banner.title}</p>
-      <p>{banner.text}</p>
     </div>
     {#if banner.back}
       <button type="button" class="cs-btn cs-btn--secondary" onclick={() => onseek(startOf(banner.back.stage))}>{banner.back.label}</button>
@@ -206,7 +196,7 @@
 <ol class="stages">
   {#each stages as stage, i (stage.id)}
     <li class:is-off={!stage.on}>
-      <button type="button" class="stage" disabled={!stage.on} onclick={() => onseek(stage.first)}>
+      <button type="button" class="stage" aria-current={stage.state === "now" ? "step" : undefined} disabled={!stage.on} onclick={() => onseek(stage.first)}>
         <span class="stage-head">
           {#if stage.state === "done"}
             <span class="stage-icon is-done"><Icon name="check" size={14} /></span>
@@ -214,7 +204,6 @@
             <span class="stage-icon" class:is-now={stage.state === "now"}>{i + 1}</span>
           {/if}
           <span class="stage-title">{stage.title}</span>
-          {#if stage.state === "now"}<span class="fw-tag fw-tag--accent">Now</span>{/if}
           {#if !stage.on}<span class="fw-tag">Off</span>{/if}
         </span>
         <span class="track"><span style="width: {stage.done * 100}%"></span></span>
@@ -227,23 +216,28 @@
 </ol>
 
 {#if line}
-  <section class="chords" aria-labelledby="chords-title">
-    <h2 id="chords-title">Chords in this line</h2>
+  <section class="chords" aria-label="Chords in this line">
     <div class="chord-grid" style="--cols: {line.bars.length}">
       {#each line.bars as bar (bar.index)}
         {@const isNow = bar.index === current.index}
-        {@const isNext = bar.index === current.index + 1}
-        <button type="button" class="chord-card" class:is-now={isNow} onclick={() => onseek(bar.index)} aria-label="Play from bar {bar.index + 1}, {prettyName(bar.chord)}">
+        <button
+          type="button"
+          class="chord-card"
+          class:is-now={isNow}
+          aria-current={isNow ? "true" : undefined}
+          onclick={() => onseek(bar.index)}
+          aria-label="Play from bar {bar.index + 1}, {prettyName(bar.chord)}">
           <span class="chord-head">
             <span class="chord-name">{prettyName(bar.chord)}</span>
-            {#if isNow}<span class="fw-tag fw-tag--accent">Now</span>{:else if isNext}<span class="fw-tag">Next</span>{/if}
           </span>
           <span class="chord-diagram">
             <ChordDiagram shape={bar.voicing.shape} label="{prettyName(bar.chord)}, {bar.voicing.label}" />
           </span>
-          <span class="fw-muted">
-            Bar {bar.index + 1}{#if settings.style !== "open" || bar.voicing.label !== "Open"} · {bar.voicing.label}{/if}{#if bar.voicing.set}, {bar.voicing.set.toLowerCase()}{/if}
-          </span>
+          {#if settings.style !== "open" || bar.voicing.label !== "Open"}
+            <span class="fw-muted">
+              {bar.voicing.label}{#if bar.voicing.set}, {bar.voicing.set.toLowerCase()}{/if}
+            </span>
+          {/if}
         </button>
       {/each}
     </div>
@@ -253,16 +247,10 @@
 <section class="tab" aria-labelledby="tab-title" bind:this={tabEl}>
   <div class="tab-head">
     <h2 id="tab-title">Tab</h2>
-    <span class="fw-muted">Arrows show strum direction · click a bar to play from it</span>
   </div>
   {#each lines as l, i (i)}
     {@const state = i < lineIndex ? "done" : i === lineIndex ? "now" : "next"}
     <div class="line" class:is-done={state === "done"} data-line={i}>
-      <p class="line-head">
-        <span class="line-stage">{stageTitle(l.stage)}</span>
-        {#if state === "now" && playing}<span class="fw-tag fw-tag--accent">Playing</span>{/if}
-        <span class="fw-muted">{lineLabel(l)}{state === "done" ? " · done" : ""}</span>
-      </p>
       <TabLine
         bars={l.bars}
         playhead={state === "now" ? (playhead ?? pausedHead) : null}
@@ -641,17 +629,5 @@
     opacity: 0.6;
   }
 
-  .line-head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    margin: 0 0 var(--space-2);
-  }
 
-  .line-stage {
-    font-family: var(--font-display);
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--ink);
-  }
 </style>

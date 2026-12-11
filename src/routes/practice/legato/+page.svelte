@@ -59,7 +59,7 @@
   const beat = $derived(position ? Math.floor(position.beat) : -1);
   const pendingTempo = $derived(playing && position && position.bpm !== bpm);
   const status = $derived.by(() => {
-    if (!playing) return `${built.bars.length} bars, on repeat`;
+    if (!playing) return "";
     if (!position) return "Starting…";
     if (position.countIn) return `Count-in, beat ${beat + 1}`;
     if (!currentBar) return "Starting…";
@@ -216,14 +216,13 @@
 <section class="pick" aria-labelledby="exercise-title">
   <h2 id="exercise-title">Exercise</h2>
   <div class="exercises">
-    {#each EXERCISES as option, i (option.id)}
+    {#each EXERCISES as option (option.id)}
       <button
         type="button"
         class="fw-option"
         aria-pressed={exerciseId === option.id}
         onclick={() => (exerciseId = option.id)}>
         <span class="option-head">
-          <span class="option-number">{i + 1}</span>
           <span class="option-title">{option.title}</span>
         </span>
         <span class="fw-tag">{option.tag}</span>
@@ -311,11 +310,10 @@
   <section class="tab" aria-labelledby="tab-title" bind:this={tabEl}>
     <div class="tab-head">
       <h2 id="tab-title">{exercise.title} in {keyName}</h2>
-      <span class="fw-muted">{TECHNIQUES.find((t) => t.id === technique).title} · loops back to bar 1</span>
+      <span class="fw-muted">{TECHNIQUES.find((t) => t.id === technique).title}</span>
     </div>
     {#each lines as line, i (i)}
       <div class="line" data-line={i}>
-        <p class="fw-muted line-head">{lineLabel(line)}</p>
         <LegatoTab
           bars={line}
           playhead={i === lineIndex && position ? { bar: position.bar, beat: position.beat } : null}
@@ -366,7 +364,6 @@
     max-width: 720px;
   }
 
-
   h2 {
     margin: 0;
     font-family: var(--font-display);
@@ -400,28 +397,6 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-  }
-
-  .option-number {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    flex: none;
-    border-radius: 50%;
-    border: 1.5px solid var(--line-control);
-    box-sizing: border-box;
-    font-family: var(--font-display);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink-body);
-  }
-
-  .fw-option[aria-pressed="true"] .option-number {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
   }
 
   .option-title {
@@ -591,10 +566,6 @@
   .line {
     margin-bottom: var(--space-6);
     scroll-margin-top: 140px;
-  }
-
-  .line-head {
-    margin: 0 0 var(--space-1);
   }
 
   .notes {
