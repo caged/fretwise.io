@@ -8,6 +8,7 @@
   import ChordDiagram from "$lib/ui/ChordDiagram.svelte";
   import NeckStrip from "$lib/practice/triads/NeckStrip.svelte";
   import { createTransport } from "$lib/practice/transport.js";
+  import { practiceKeys } from "$lib/practice/keys.js";
   import {
     DRILLS,
     QUALITIES,
@@ -211,17 +212,7 @@
     set = setId;
   }
 
-  const handleKeys = (event) => {
-    if (event.target.closest("input, select, textarea, button, a")) return;
-    if (event.key === " ") {
-      event.preventDefault();
-      toggle();
-    } else if (event.key === "+" || event.key === "=") {
-      stepUp();
-    } else if (event.key === "-") {
-      stepDown();
-    }
-  };
+  const handleKeys = practiceKeys({ toggle, faster: stepUp, slower: stepDown });
 </script>
 
 <svelte:head>
