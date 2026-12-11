@@ -12,7 +12,6 @@
     LADDER,
     SCALES,
     TECHNIQUES,
-    DIVISIONS,
     STRING_NAMES,
     buildWorkout,
     workoutById,
@@ -22,7 +21,7 @@
   const { player } = getContext("app");
 
   const STORE = "fretwise.legato";
-  const MIN_BPM = 30;
+  const MIN_BPM = 20;
   const MAX_BPM = 240;
   const STEP = LADDER.step;
   const TOP = LADDER.top;
@@ -63,7 +62,6 @@
   const currentBar = $derived(position && !position.countIn ? (built.bars[position.bar] ?? null) : null);
   const beat = $derived(position ? Math.floor(position.beat) : -1);
   const pendingTempo = $derived(playing && position && position.bpm !== bpm);
-  const lastRep = $derived(currentBar ? currentBar.rep === currentBar.reps - 1 : false);
 
   const scaleOptions = SCALES.map((s) => ({ value: s.id, label: s.title }));
   const techniqueOptions = TECHNIQUES.map((t) => ({ value: t.id, label: t.title }));
@@ -209,12 +207,7 @@
     });
   });
 
-  const lineLabel = (pattern) => {
-    const divs = [...new Set(pattern.bars.flatMap((b) => b.beats).filter((d) => d > 1))]
-      .sort((a, b) => a - b)
-      .map((d) => DIVISIONS[d].long);
-    return `Pattern ${pattern.number}, ${pattern.title}: ${divs.join(", ")}`;
-  };
+  const lineLabel = (pattern) => `${workout.title}, pattern ${pattern.number}, ${pattern.title.toLowerCase()}`;
 
   const handleKeys = practiceKeys({ toggle: () => loop && toggle(), faster: stepUp, slower: stepDown });
 </script>
@@ -230,11 +223,12 @@
 <section class="hero">
   <h1 class="fw-display">Legato</h1>
   <p class="fw-lead">
-    Two short patterns over a backing band, three reps each, then 10 BPM faster. Start slow and climb.
-    Every workout works in any key.
+    Pattern 1 three times, then Pattern 2 once, over a backing band. Then 10 BPM faster, from {LADDER.start} up to
+    {TOP}. Works in any key.
   </p>
 </section>
 
+{#if WORKOUTS.length > 1}
 <section class="pick" aria-labelledby="exercise-title">
   <h2 id="exercise-title">Exercise</h2>
   <div class="exercises">
@@ -253,6 +247,7 @@
     {/each}
   </div>
 </section>
+{/if}
 
 <section class="settings" aria-label="Key and technique">
   <div class="fw-field">
@@ -284,11 +279,11 @@
     </button>
     <div class="where" aria-live="polite">
       <span class="where-bar">
-        {#if currentBar}Rep {currentBar.rep + 1} of {currentBar.reps}{:else if position?.countIn}Count-in{:else}{workout.title}{/if}
+        {#if currentBar}
+          Pattern {currentBar.pattern + 1}{#if currentBar.reps > 1}<span class="rep"> · {currentBar.rep + 1} of {currentBar.reps}</span>{/if}
+        {:else if position?.countIn}Count-in{:else}{workout.title}{/if}
       </span>
-      {#if lastRep}
-        <span class="last-rep">Last rep</span>
-      {:else if finishedAt && !playing}
+      {#if finishedAt && !playing}
         <span class="fw-muted">Done at {finishedAt} BPM</span>
       {/if}
     </div>
@@ -369,7 +364,7 @@
           <dd>Pick, or pluck with your middle finger.</dd>
         {/if}
         <dt><span class="trip">3</span> <span class="trip">6</span></dt>
-        <dd>Triplets and sextuplets: three or six notes to a beat. The note value changes from beat to beat.</dd>
+        <dd>Triplets and sextuplets: three notes in the time of two, six in the time of four.</dd>
       </dl>
     </div>
     <div class="tips">
@@ -610,9 +605,9 @@
     color: var(--accent-ink);
   }
 
-  .last-rep {
-    color: var(--accent-ink);
-    font-weight: 600;
+  .rep {
+    color: var(--ink-muted);
+    font-weight: 500;
   }
 
   .notes {

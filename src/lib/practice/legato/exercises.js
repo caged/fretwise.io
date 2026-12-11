@@ -45,102 +45,81 @@ export const TECHNIQUES = [
   },
 ];
 
-export const DIVISIONS = {
-  2: { title: "8ths", long: "eighth notes" },
-  3: { title: "Triplets", long: "eighth-note triplets" },
-  4: { title: "16ths", long: "sixteenth notes" },
-  6: { title: "Sextuplets", long: "sixteenth-note sextuplets" },
-};
-
 /**
- * One beat of a pattern: `div` notes in the beat (1 is a held quarter note,
- * 2 eighths, 3 a triplet, 4 sixteenths, 6 a sextuplet), each a note
- * reference `[string, step]`.
+ * One beat of a pattern: its notes, each a note reference `[string, step]`
+ * (add "pick" as a third item to pick a note that would otherwise be
+ * slurred), and how long each lasts in beats.
+ *
+ * `beat(div, ...refs)` splits the beat evenly: 1 is a held quarter note,
+ * 2 eighths, 4 sixteenths, 6 a sextuplet. `split(...refs)` is two 16ths
+ * then a 16th-note triplet in the second half of the beat.
  */
-const beat = (div, ...refs) => ({ div, refs });
+const beat = (div, ...refs) => ({ refs, durs: refs.map(() => 1 / div) });
+const split = (...refs) => ({ refs, durs: [1 / 4, 1 / 4, 1 / 6, 1 / 6, 1 / 6] });
 /** Note references on one string: on(3, 0, 1, 2) → [[3,0],[3,1],[3,2]]. */
 const on = (string, ...steps) => steps.map((step) => [string, step]);
 
 const [E, A, D, G, B, HIGH_E] = [0, 1, 2, 3, 4, 5];
 
-/** Moves every note of a pattern to other strings, e.g. top-string figures down to E, A and D. */
-const shift = (pattern, by) =>
-  pattern.map((bar) => bar.map((b) => ({ div: b.div, refs: b.refs.map(([s, step]) => [s + by, step]) })));
-
-// Workout 1: up the whole shape, then back down, the note values changing
-// beat by beat: triplets, sixteenths and sextuplets, landing on a held note.
-const wholeUp = [
-  [beat(3, ...on(E, 0, 1, 2)), beat(3, ...on(A, 0, 1, 2)), beat(6, ...on(D, 0, 1, 2, 1, 0, 1)), beat(1, ...on(D, 2))],
-  [beat(2, ...on(G, 0, 2)), beat(4, ...on(B, 0, 1, 2, 1)), beat(6, ...on(HIGH_E, 0, 1, 2, 1, 0, 1)), beat(1, ...on(HIGH_E, 2))],
+// Justin's legato workout, written on the three-notes-per-string shape (in
+// A minor from the 5th fret: E 5-7-8, A 5-7-8, D 5-7-9, G 5-7-9, B 6-8-10,
+// e 7-8-10). Pattern 1: beats 1 and 3 are four 16ths, beats 2 and 4 two
+// 16ths then a triplet, up the shape and back down. Pattern 2: sextuplets
+// up and down, ending 7 h 8 p 5 on the low E, counted "3 & 4". The top
+// note of each run is played twice.
+const climbAndFall = [
+  [
+    beat(4, ...on(E, 0, 1, 2), [A, 0]),
+    split(...on(A, 1, 2), ...on(D, 0, 1, 2)),
+    beat(4, ...on(G, 0, 1, 2), [B, 0]),
+    split(...on(B, 1, 2), ...on(HIGH_E, 0, 1, 2)),
+  ],
+  [
+    beat(4, ...on(HIGH_E, 2, 1, 0), [B, 2]),
+    split(...on(B, 1, 0), ...on(G, 2, 1, 0)),
+    beat(4, ...on(D, 2, 1, 0), [A, 2]),
+    split(...on(A, 1, 0), ...on(E, 2, 1, 0)),
+  ],
 ];
-const wholeDown = [
-  [beat(6, ...on(HIGH_E, 2, 1, 0, 1, 2, 1)), beat(3, ...on(B, 2, 1, 0)), beat(4, ...on(G, 2, 1, 0, 1)), beat(2, ...on(G, 2, 0))],
-  [beat(3, ...on(D, 2, 1, 0)), beat(6, ...on(A, 2, 1, 0, 1, 2, 1)), beat(4, ...on(E, 2, 1, 0, 1)), beat(1, ...on(E, 0))],
-];
-
-// Workout 2: rolls across the G, B and high E strings.
-const topRolls = [
-  [beat(3, ...on(G, 0, 1, 2)), beat(3, ...on(B, 0, 1, 2)), beat(3, ...on(HIGH_E, 0, 1, 2)), beat(3, ...on(HIGH_E, 1, 0), [B, 2])],
-  [beat(6, ...on(B, 1, 0, 1, 2, 1, 0)), beat(6, ...on(G, 2, 1, 0, 1, 2, 1)), beat(4, ...on(G, 0, 1, 2, 1)), beat(1, ...on(G, 0))],
-];
-const topTurns = [
-  [beat(4, ...on(HIGH_E, 2, 1, 0, 1)), beat(4, ...on(HIGH_E, 2, 0), ...on(B, 2, 0)), beat(4, ...on(B, 1, 2, 1, 0)), beat(2, ...on(G, 2, 0))],
-  [beat(6, ...on(G, 1, 2, 1, 0, 1, 2)), beat(3, ...on(B, 0, 1, 2)), beat(3, ...on(HIGH_E, 0, 1, 2)), beat(1, ...on(HIGH_E, 0))],
+const sextupletRun = [
+  [
+    beat(6, ...on(E, 0, 1, 2), ...on(A, 0, 1, 2)),
+    beat(6, ...on(D, 0, 1, 2), ...on(G, 0, 1, 2)),
+    beat(6, ...on(B, 0, 1, 2), ...on(HIGH_E, 0, 1, 2)),
+    beat(6, ...on(HIGH_E, 2, 1, 0), ...on(B, 2, 1, 0)),
+  ],
+  [
+    beat(6, ...on(G, 2, 1, 0), ...on(D, 2, 1, 0)),
+    beat(6, ...on(A, 2, 1, 0), ...on(E, 2, 1, 0)),
+    beat(2, [E, 1, "pick"], [E, 2]),
+    beat(1, [E, 0]),
+  ],
 ];
 
 export const WORKOUTS = [
   {
-    id: "ladder",
-    title: "Legato ladder",
+    id: "workout",
+    title: "Legato workout",
     tag: "Whole shape",
-    blurb: "Up the scale shape and back down, with the note values changing every beat.",
+    blurb: "Up the scale shape and back down, then a sextuplet run.",
+    patterns: [
+      { title: "Play 3 times", reps: 3, bars: climbAndFall },
+      { title: "Play once", reps: 1, bars: sextupletRun },
+    ],
     tips: [
+      "Pick only the first note on each string, and pick the top 10 on the high e again as the run turns down.",
       "Hammer from above the fret, close to the wire, so the note speaks without the pick.",
       "Pull off down toward the floor, not straight up, and keep the lower finger planted.",
-      "Feel where each beat changes from triplets to sixteenths to sextuplets. The first note of every beat lands on the click.",
-      "Mute the strings you're not playing with the side of your picking hand.",
-    ],
-    patterns: [
-      { title: "Up", bars: wholeUp },
-      { title: "Down", bars: wholeDown },
-    ],
-  },
-  {
-    id: "top",
-    title: "Top-string rolls",
-    tag: "G, B and E",
-    blurb: "Triplet and sextuplet rolls across the three high strings.",
-    tips: [
-      "Keep the pull-offs as loud as the picked notes. If they fade, pull a little harder.",
-      "The sextuplets turn around on one string. Keep all three fingers close so the turn stays even.",
-      "Let the fretting hand's first finger lightly mute the string below as you cross.",
-    ],
-    patterns: [
-      { title: "Rolls", bars: topRolls },
-      { title: "Turns", bars: topTurns },
-    ],
-  },
-  {
-    id: "low",
-    title: "Low-string rolls",
-    tag: "E, A and D",
-    blurb: "The same rolls on the three low strings, where slurs take more strength.",
-    tips: [
-      "Thicker strings need firmer hammers. Build the strength at the slow tempos before you climb.",
-      "Rest the picking hand's palm on the strings above to keep the low strings from ringing into each other.",
-      "Check the pinky: it does the most work on the low strings and tires first.",
-    ],
-    patterns: [
-      { title: "Rolls", bars: shift(topRolls, -3) },
-      { title: "Turns", bars: shift(topTurns, -3) },
+      "In Pattern 1, beats 2 and 4 squeeze a triplet into the second half of the beat. Keep the 16ths before it even.",
+      "Pattern 2 is all sextuplets until the last three notes: 3, & and 4.",
     ],
   },
 ];
 
 export const workoutById = (id) => WORKOUTS.find((w) => w.id === id) ?? WORKOUTS[0];
 
-/** How a workout climbs: reps of each pattern, then the next tempo. */
-export const LADDER = { reps: 3, step: 10, start: 40, top: 120 };
+/** How a workout climbs: after every full cycle, the next tempo up to the top. */
+export const LADDER = { step: 10, start: 30, top: 120 };
 
 /** Fret of the root on the low E string, kept between 2 and 13. */
 export function rootFret(tonic) {
@@ -189,9 +168,9 @@ export function barChords(tonic, scale, barCount, chordEvery = 2) {
  * How each note is played: picked (with a stroke direction for alternate
  * picking), plucked with a finger, hammered on or pulled off.
  *
- * @param {{ string: number, fret: number, beat?: number, div?: number }[]} notes - In playing order,
- *   across the whole loop; `beat` and `div` (notes per beat) keep alternate
- *   picking's downstrokes on the beat
+ * @param {{ string: number, fret: number, dur?: number, pick?: boolean }[]} notes - In playing order,
+ *   across the whole loop. A note after a held one (`dur` of a beat or
+ *   more) starts a new phrase, and `pick` forces a pick.
  * @param {"legato"|"alternate"|"hybrid"} technique
  * @returns {{ how: "pick"|"finger"|"hammer"|"pull", stroke: "down"|"up"|null }[]}
  */
@@ -199,16 +178,13 @@ export function articulate(notes, technique = "legato") {
   let stroke = "up";
   return notes.map((note, i) => {
     const prev = notes[i - 1] ?? notes.at(-1);
+    // A held note (a beat or longer) ends a phrase: the next note starts it again.
+    const afterHeld = i > 0 && prev.dur >= 1;
     if (technique === "alternate") {
-      // With two or four notes to a beat, every on-beat note is a downstroke
-      // (so a held note doesn't flip the hand); triplets just keep alternating.
-      const even = note.div === 1 || note.div % 2 === 0;
-      const unit = even ? Math.round((note.beat - Math.floor(note.beat)) * note.div) : null;
-      stroke = unit !== null && Number.isFinite(unit) ? (unit % 2 === 0 ? "down" : "up") : stroke === "down" ? "up" : "down";
+      stroke = afterHeld || i === 0 || stroke === "up" ? "down" : "up";
       return { how: "pick", stroke };
     }
-    // A held note ends a phrase, so the next one is picked even on the same string.
-    const newString = i === 0 || prev.string !== note.string || prev.fret === note.fret || prev.div === 1;
+    const newString = i === 0 || note.pick || afterHeld || prev.string !== note.string || prev.fret === note.fret;
     if (!newString) return { how: note.fret > prev.fret ? "hammer" : "pull", stroke: null };
     if (technique === "hybrid" && i > 0 && note.string > prev.string) return { how: "finger", stroke: null };
     return { how: "pick", stroke: technique === "hybrid" ? "down" : null };
@@ -219,29 +195,30 @@ export function articulate(notes, technique = "legato") {
 function layoutBar(bar, shape) {
   const notes = [];
   bar.forEach((b, i) => {
-    b.refs.forEach(([string, step], k) => {
-      notes.push({ ...shape[string][step], beat: i + k / b.div, dur: 1 / b.div, div: b.div });
+    let at = i;
+    b.refs.forEach(([string, step, pick], k) => {
+      notes.push({ ...shape[string][step], beat: at, dur: b.durs[k], ...(pick ? { pick: true } : {}) });
+      at += b.durs[k];
     });
   });
-  return { beats: bar.map((b) => b.div), notes };
+  return { beats: bar.map((b) => ({ count: b.refs.length, durs: b.durs })), notes };
 }
 
 /**
  * Lays a workout out in a key, for a technique.
  *
  * `patterns` are for the tab: each pattern's bars once. `bars` are what
- * plays: pattern 1 `reps` times, then pattern 2 `reps` times (one round of
- * the ladder), each bar marked with its pattern and rep, with the chord of
- * the backing under it.
+ * plays: each pattern its `reps` times in order (one cycle, after which
+ * the tempo climbs), each bar marked with its pattern and rep, with the
+ * chord of the backing under it.
  *
  * @param {Object} options
  * @param {string} options.workout - Workout id
  * @param {string} options.tonic
  * @param {"major"|"minor"} options.scale
  * @param {"legato"|"alternate"|"hybrid"} options.technique
- * @param {number} [options.reps]
  */
-export function buildWorkout({ workout: id, tonic = "A", scale = "minor", technique = "legato", reps = LADDER.reps }) {
+export function buildWorkout({ workout: id, tonic = "A", scale = "minor", technique = "legato" }) {
   const workout = workoutById(id);
   const shape = scaleShape(tonic, scale);
 
@@ -249,11 +226,13 @@ export function buildWorkout({ workout: id, tonic = "A", scale = "minor", techni
   const patterns = workout.patterns.map((pattern, p) => ({
     title: pattern.title,
     number: p + 1,
+    reps: pattern.reps,
     bars: pattern.bars.map((bar, b) => ({ ...layoutBar(bar, shape), pattern: p, barInPattern: b, index: tabIndex++ })),
   }));
 
   const bars = [];
   patterns.forEach((pattern, p) => {
+    const { reps } = pattern;
     for (let rep = 0; rep < reps; rep++) {
       pattern.bars.forEach((bar) => {
         bars.push({
@@ -279,11 +258,10 @@ export function buildWorkout({ workout: id, tonic = "A", scale = "minor", techni
 
   const flat = bars.flatMap((bar) => bar.notes);
   articulate(flat, technique).forEach((a, i) => Object.assign(flat[i], a));
-  // The tab shows a middle rep of each bar (the first rep's first note can
-  // follow a different string), which is how every rep after it is played.
+  // The tab shows the first rep of each bar, which is how every rep is played.
   patterns.forEach((pattern) =>
     pattern.bars.forEach((tabBar) => {
-      const played = bars.find((b) => b.tabIndex === tabBar.index && b.rep === Math.min(1, reps - 1));
+      const played = bars.find((b) => b.tabIndex === tabBar.index && b.rep === 0);
       tabBar.notes = played.notes;
       tabBar.chord = played.chord;
     }),

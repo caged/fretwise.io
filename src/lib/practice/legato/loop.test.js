@@ -22,9 +22,9 @@ function run(loop, audio, seconds) {
   }
 }
 
-const session = buildWorkout({ workout: "ladder", tonic: "A", scale: "minor" });
-// Bar 0 is two triplets, a sextuplet and a held note: 13 notes.
-const FIRST_BAR = 13;
+const session = buildWorkout({ workout: "workout", tonic: "A", scale: "minor" });
+// Bar 0 is 16ths, with a triplet on the back half of beats 2 and 4: 18 notes.
+const FIRST_BAR = 18;
 
 describe("barEvents", () => {
   it("merges notes, clicks and the band in beat order", () => {
@@ -44,7 +44,7 @@ describe("createLoop", () => {
     return { audio, log, loop };
   };
 
-  it("counts in one bar, then plays triplets at the tempo", () => {
+  it("counts in one bar, then plays 16ths at the tempo", () => {
     const { audio, log, loop } = make();
     loop.setTempo(60);
     loop.play();
@@ -53,7 +53,7 @@ describe("createLoop", () => {
     expect(clicks.slice(0, 4).map((w) => +w.toFixed(3))).toEqual([0.08, 1.08, 2.08, 3.08]);
     const notes = log.filter((e) => e.type === "note");
     expect(+notes[0].when.toFixed(3)).toBe(4.08);
-    expect(+(notes[1].when - notes[0].when).toFixed(3)).toBe(0.333);
+    expect(+(notes[1].when - notes[0].when).toFixed(3)).toBe(0.25);
     expect(notes[0].level).toBe(1);
     expect(notes[1].level).toBeLessThan(1);
   });
@@ -67,10 +67,10 @@ describe("createLoop", () => {
     loop.setTempo(120);
     run(loop, audio, 6);
     const notes = log.filter((e) => e.type === "note").map((e) => e.when);
-    // bar 1 at 60 BPM: triplets a third of a second apart; bar 2 (eighths) at 120: a quarter second
-    expect(+(notes[1] - notes[0]).toFixed(3)).toBe(0.333);
+    // bar 1 at 60 BPM: 16ths a quarter second apart; bar 2 at 120: an eighth of a second
+    expect(+(notes[1] - notes[0]).toFixed(3)).toBe(0.25);
     expect(+notes[FIRST_BAR].toFixed(3)).toBe(4.08);
-    expect(+(notes[FIRST_BAR + 1] - notes[FIRST_BAR]).toFixed(3)).toBe(0.25);
+    expect(+(notes[FIRST_BAR + 1] - notes[FIRST_BAR]).toFixed(3)).toBe(0.125);
   });
 
   it("loops back to the first bar", () => {
@@ -131,8 +131,8 @@ describe("createLoop", () => {
     expect(loop.playing).toBe(false);
     const notes = log.filter((e) => e.type === "note").map((e) => e.when);
     const start = notes.findIndex((w) => w >= 0.08 + first - 1e-6);
-    // round two runs at the new tempo: the first triplet is a third of a 240 BPM beat
-    expect(+(notes[start + 1] - notes[start]).toFixed(4)).toBe(+(60 / 240 / 3).toFixed(4));
+    // round two runs at the new tempo: the first 16th is a quarter of a 240 BPM beat
+    expect(+(notes[start + 1] - notes[start]).toFixed(4)).toBe(+(60 / 240 / 4).toFixed(4));
     expect(notes).toHaveLength(2 * session.bars.reduce((n, b) => n + b.notes.length, 0));
   });
 

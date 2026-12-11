@@ -3,15 +3,19 @@
   export const PAD = 18;
   const LEFT = 34;
 
-  /** Width of one beat: wide enough for its notes, never cramped for slow ones. */
-  export const beatWidth = (div) => Math.max(div * 22, 64);
+  /**
+   * Width of one beat: room for its notes at the speed of its fastest one
+   * (a beat with a 16th-note triplet is as wide as a sextuplet), never
+   * cramped for slow ones.
+   */
+  export const beatWidth = (beat) => Math.max(Math.round(1 / Math.min(...beat.durs)) * 22, beat.count * 22, 64);
   /** Where each beat of a bar starts, from the first note, and the bar's width. */
   export function barLayout(bar) {
     const offsets = [];
     let x = 0;
-    for (const div of bar.beats) {
+    for (const beat of bar.beats) {
       offsets.push(x);
-      x += beatWidth(div);
+      x += beatWidth(beat);
     }
     return { offsets, width: PAD + x };
   }
@@ -26,8 +30,8 @@
    * triplets and sextuplets numbered. The bar that is playing is tinted and
    * the note that is sounding turns the accent colour.
    *
-   * Every beat has its own note value (bar.beats), so each beat is as
-   * wide as its notes need. `bars` are one pattern's tab bars from
+   * Every beat has its own rhythm (bar.beats), so each beat is as wide as
+   * its notes need, and notes sit where they fall in time. `bars` are one pattern's tab bars from
    * buildWorkout (exercises.js); `playhead` is `{ bar, beat }` with the
    * tab bar's index, or null.
    */
@@ -67,14 +71,24 @@
     return starts[i] - 6;
   }
 
-  /** The notes of a bar grouped by beat, with the beat's note value, for stems and beams. */
+  /** The notes of a bar grouped by beat, for stems and beams. */
   function beats(bar) {
-    return bar.beats.map((div, b) => ({
-      div,
-      notes: bar.notes.filter((n) => n.beat >= b - 1e-9 && n.beat < b + 1 - 1e-9),
-    }));
+    return bar.beats.map((_, b) => bar.notes.filter((n) => n.beat >= b - 1e-9 && n.beat < b + 1 - 1e-9));
   }
-  const BEAMS = { 1: 0, 2: 1, 3: 1, 4: 2, 6: 2 };
+  /** Beams on a note's stem: eighths and triplets one, 16ths and sextuplets two. */
+  const beamsFor = (dur) => (dur < 0.3 ? 2 : dur < 0.9 ? 1 : 0);
+  const isTuplet = (dur) => Math.round(1 / dur) % 3 === 0;
+  /** Runs of tuplet notes in a beat (a triplet or a sextuplet), to number them. */
+  function tuplets(notes) {
+    const runs = [];
+    notes.forEach((note, k) => {
+      if (!isTuplet(note.dur)) return;
+      const last = runs.at(-1);
+      if (last && last.end === k - 1 && Math.abs(notes[k - 1].dur - note.dur) < 1e-6) last.end = k;
+      else runs.push({ start: k, end: k });
+    });
+    return runs;
+  }
 
   const knock = (fret) => (fret > 9 ? 16 : 10);
 </script>
@@ -121,18 +135,20 @@
       {/each}
 
       {#each beats(bar) as group, b (b)}
-        {#if group.notes.length}
-          {@const xs = group.notes.map((note) => noteX(i, note.beat))}
+        {#if group.length}
+          {@const xs = group.map((note) => noteX(i, note.beat))}
+          {@const beams = group.map((note) => beamsFor(note.dur))}
           {#each xs as x, k (k)}
             <line class="stem" x1={x} y1={STEM_TOP} x2={x} y2={STEM_BOTTOM} />
           {/each}
-          {#if xs.length > 1}
-            {#each Array(BEAMS[group.div] ?? 1) as _, k (k)}
-              <line class="beam" x1={xs[0]} y1={STEM_BOTTOM - k * 5} x2={xs.at(-1)} y2={STEM_BOTTOM - k * 5} />
-            {/each}
-            {#if group.div === 3 || group.div === 6}
-              <text class="tuplet" x={(xs[0] + xs.at(-1)) / 2} y={STEM_BOTTOM + 13}>{group.div}</text>
+          {#if xs.length > 1 && beams.every((n) => n > 0)}
+            <line class="beam" x1={xs[0]} y1={STEM_BOTTOM} x2={xs.at(-1)} y2={STEM_BOTTOM} />
+            {#if beams.every((n) => n > 1)}
+              <line class="beam" x1={xs[0]} y1={STEM_BOTTOM - 5} x2={xs.at(-1)} y2={STEM_BOTTOM - 5} />
             {/if}
+            {#each tuplets(group) as run (run.start)}
+              <text class="tuplet" x={(xs[run.start] + xs[run.end]) / 2} y={STEM_BOTTOM + 13}>{run.end - run.start + 1}</text>
+            {/each}
           {/if}
         {/if}
       {/each}

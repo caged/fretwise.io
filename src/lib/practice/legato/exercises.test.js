@@ -46,13 +46,13 @@ describe("scaleShape", () => {
 });
 
 describe("WORKOUTS", () => {
-  it.each(WORKOUTS.map((w) => [w.id, w]))("%s has two patterns of full 4/4 bars", (_, workout) => {
-    expect(workout.patterns).toHaveLength(2);
+  it.each(WORKOUTS.map((w) => [w.id, w]))("%s fills every beat exactly", (_, workout) => {
     workout.patterns.forEach((pattern) =>
       pattern.bars.forEach((bar) => {
         expect(bar).toHaveLength(BEATS);
         bar.forEach((b) => {
-          expect(b.refs).toHaveLength(b.div);
+          expect(b.durs).toHaveLength(b.refs.length);
+          expect(b.durs.reduce((x, y) => x + y, 0)).toBeCloseTo(1, 9);
           b.refs.forEach(([string, step]) => {
             expect(string).toBeGreaterThanOrEqual(0);
             expect(string).toBeLessThan(6);
@@ -61,11 +61,6 @@ describe("WORKOUTS", () => {
         });
       }),
     );
-  });
-
-  it("changes note value from beat to beat", () => {
-    const { patterns } = buildWorkout({ workout: "ladder" });
-    expect(patterns[0].bars.map((b) => b.beats.join(""))).toEqual(["3361", "2461"]);
   });
 });
 
@@ -87,11 +82,14 @@ describe("articulate", () => {
     expect(articulate(notes, "alternate").map((a) => a.stroke)).toEqual(["down", "up", "down", "up", "down", "up"]);
   });
 
-  it("keeps alternate picking's downstrokes on the beat after a held note", () => {
-    const { bars } = buildWorkout({ workout: "ladder", tonic: "E", scale: "minor", technique: "alternate" });
-    const afterHeld = bars[1].notes[0];
-    expect(afterHeld).toMatchObject({ beat: 0, stroke: "down" });
-    expect(bars[1].notes[1].stroke).toBe("up");
+  it("starts again after a held note", () => {
+    const held = [
+      { string: 0, fret: 5, dur: 0.25 },
+      { string: 0, fret: 7, dur: 1 },
+      { string: 0, fret: 8, dur: 0.25 },
+    ];
+    expect(articulate(held, "legato").map((a) => a.how)).toEqual(["pick", "hammer", "pick"]);
+    expect(articulate(held, "alternate").map((a) => a.stroke)).toEqual(["down", "up", "down"]);
   });
 
   it("plucks a higher new string with a finger for hybrid picking", () => {
@@ -99,59 +97,50 @@ describe("articulate", () => {
   });
 });
 
+// Fret, then h or p when it's slurred: "5 7h 8h".
+const tab = (bar) =>
+  bar.notes.map((n) => `${"EADGBe"[n.string]}${n.fret}${n.how === "hammer" ? "h" : n.how === "pull" ? "p" : ""}`).join(" ");
+
 describe("buildWorkout", () => {
-  it("transposes the same workout to a new key", () => {
-    const inA = buildWorkout({ workout: "top", tonic: "A", scale: "minor" });
-    const inC = buildWorkout({ workout: "top", tonic: "C", scale: "minor" });
-    const shift = inC.bars[0].notes[0].midi - inA.bars[0].notes[0].midi;
-    expect(shift).toBe(3);
-    inA.bars.forEach((bar, b) =>
-      bar.notes.forEach((note, n) => expect(inC.bars[b].notes[n].fret - note.fret).toBe(shift)),
+  const { patterns, bars } = buildWorkout({ workout: "workout", tonic: "A", scale: "minor" });
+
+  it("plays Pattern 1 as written: up the shape and back down", () => {
+    expect(tab(patterns[0].bars[0])).toBe(
+      "E5 E7h E8h A5 A7h A8h D5 D7h D9h G5 G7h G9h B6 B8h B10h e7 e8h e10h",
+    );
+    expect(tab(patterns[0].bars[1])).toBe(
+      "e10 e8p e7p B10 B8p B6p G9 G7p G5p D9 D7p D5p A8 A7p A5p E8 E7p E5p",
     );
   });
 
-  it("times every beat by its own note value", () => {
-    const { bars } = buildWorkout({ workout: "ladder", tonic: "A", scale: "minor" });
-    const beats = bars[0].notes.map((n) => +n.beat.toFixed(3));
-    expect(beats.slice(0, 7)).toEqual([0, 0.333, 0.667, 1, 1.333, 1.667, 2]);
-    expect(beats.slice(6, 13)).toEqual([2, 2.167, 2.333, 2.5, 2.667, 2.833, 3]);
-    expect(bars[0].notes.at(-1)).toMatchObject({ beat: 3, dur: 1 });
+  it("times Pattern 1 in 16ths, with a triplet on the back half of beats 2 and 4", () => {
+    const beats = patterns[0].bars[0].notes.map((n) => +n.beat.toFixed(3));
+    expect(beats.slice(0, 9)).toEqual([0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.667, 1.833]);
+    expect(beats.slice(9)).toEqual([2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.667, 3.833]);
   });
 
-  it("plays each pattern for its reps, then the next", () => {
-    const { bars } = buildWorkout({ workout: "ladder", reps: 3 });
-    expect(bars).toHaveLength(12);
-    expect(bars.map((b) => `${b.pattern}${b.rep}`).join(" ")).toBe(
-      "00 00 01 01 02 02 10 10 11 11 12 12",
+  it("plays Pattern 2 in sextuplets, ending 7 h 8 p 5 on 3, & and 4", () => {
+    expect(tab(patterns[1].bars[0])).toBe(
+      "E5 E7h E8h A5 A7h A8h D5 D7h D9h G5 G7h G9h B6 B8h B10h e7 e8h e10h e10 e8p e7p B10 B8p B6p",
     );
-    expect(bars.map((b) => b.tabIndex)).toEqual([0, 1, 0, 1, 0, 1, 2, 3, 2, 3, 2, 3]);
+    expect(tab(patterns[1].bars[1])).toBe("G9 G7p G5p D9 D7p D5p A8 A7p A5p E8 E7p E5p E7 E8h E5p");
+    expect(patterns[1].bars[1].notes.slice(-3).map((n) => n.beat)).toEqual([2, 2.5, 3]);
+    expect(patterns[1].bars[1].notes.at(-1).dur).toBe(1);
+  });
+
+  it("plays Pattern 1 three times, then Pattern 2 once", () => {
+    expect(bars.map((b) => `${b.pattern}${b.rep}`).join(" ")).toBe("00 00 01 01 02 02 10 10");
+    expect(bars.map((b) => b.tabIndex)).toEqual([0, 1, 0, 1, 0, 1, 2, 3]);
   });
 
   it("keeps the same chords under every rep of a pattern", () => {
-    const { bars, patterns } = buildWorkout({ workout: "ladder", tonic: "A", scale: "minor" });
-    expect(bars.map((b) => b.chord).slice(0, 6)).toEqual(["Am", "F", "Am", "F", "Am", "F"]);
-    expect(patterns[1].bars.map((b) => b.chord)).toEqual(["C", "G"]);
+    expect(bars.map((b) => b.chord)).toEqual(["Am", "F", "Am", "F", "Am", "F", "C", "G"]);
     expect(barChords("G", "major", 4, 1)).toEqual(["G", "Em", "C", "D"]);
   });
 
-  it("slurs inside a string and picks each new one for legato", () => {
-    const { bars } = buildWorkout({ workout: "ladder", tonic: "A", scale: "minor" });
-    expect(bars[2].notes.slice(0, 7).map((n) => n.how)).toEqual(["pick", "hammer", "hammer", "pick", "hammer", "hammer", "pick"]);
-    expect(bars[2].notes.slice(7, 12).map((n) => n.how)).toEqual(["hammer", "hammer", "pull", "pull", "hammer"]);
-  });
-
-  it("picks again after a held note, even on the same string", () => {
-    const { bars } = buildWorkout({ workout: "top", tonic: "A", scale: "minor" });
-    // Turns ends on a held high E note and starts again on the high E.
-    const turns = bars.filter((b) => b.pattern === 1);
-    expect(turns[1].notes.at(-1)).toMatchObject({ string: 5, div: 1 });
-    expect(turns[2].notes[0]).toMatchObject({ string: 5, how: "pick" });
-  });
-
-  it("puts the low-string workout three strings down", () => {
-    const top = buildWorkout({ workout: "top" });
-    const low = buildWorkout({ workout: "low" });
-    low.bars[0].notes.forEach((n, i) => expect(n.string).toBe(top.bars[0].notes[i].string - 3));
+  it("moves the whole workout to a new key", () => {
+    const inC = buildWorkout({ workout: "workout", tonic: "C", scale: "minor" });
+    bars.forEach((bar, b) => bar.notes.forEach((note, n) => expect(inC.bars[b].notes[n].fret - note.fret).toBe(3)));
   });
 });
 
