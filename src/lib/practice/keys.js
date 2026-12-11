@@ -1,19 +1,37 @@
 /**
- * Whether a keydown is the practice pages' play/stop shortcut: the space bar,
- * pressed anywhere on the page except where it types or picks something (a
- * text field, a select, a checkbox or switch, an editable region). On a focused button the space
- * bar still plays or stops instead of pressing that button, so it works
- * right after you've clicked an exercise, a key or a toggle.
+ * Keyboard shortcuts shared by the practice pages: Space starts and stops,
+ * + and − change the tempo.
  *
- * @param {KeyboardEvent} event
- * @returns {boolean}
+ * Space works wherever focus is, buttons included (the keydown's default is
+ * prevented, so a focused button isn't pressed as well), except where it
+ * types or picks: text fields, selects and editable text.
  */
-export function isPlayToggle(event) {
-  if (event.key !== " " && event.code !== "Space") return false;
-  if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return false;
-  const target = event.target;
-  if (!(target instanceof Element)) return true;
-  if (target.closest("select, textarea, [contenteditable=''], [contenteditable='true']")) return false;
-  const input = target.closest("input");
-  return !input || ["range", "button", "submit"].includes(input.type);
+
+const TYPING =
+  'input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), select, textarea, [contenteditable]:not([contenteditable="false"])';
+
+/** Whether a key pressed on `target` belongs to the field it was typed in. */
+export function isTyping(target) {
+  return Boolean(target?.closest?.(TYPING));
+}
+
+/**
+ * A keydown handler for `<svelte:window onkeydown>`.
+ *
+ * @param {{ toggle: () => void, faster?: () => void, slower?: () => void }} actions
+ */
+export function practiceKeys({ toggle, faster, slower }) {
+  return (event) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (isTyping(event.target)) return;
+    if (event.key === " " || event.code === "Space") {
+      event.preventDefault();
+      // Holding the bar down shouldn't flick it on and off.
+      if (!event.repeat) toggle();
+    } else if (faster && (event.key === "+" || event.key === "=")) {
+      faster();
+    } else if (slower && (event.key === "-" || event.key === "_")) {
+      slower();
+    }
+  };
 }

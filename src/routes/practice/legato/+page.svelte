@@ -6,7 +6,7 @@
   import Segmented from "$lib/ui/Segmented.svelte";
   import LegatoTab, { tabLines } from "$lib/practice/legato/LegatoTab.svelte";
   import { createLoop } from "$lib/practice/legato/loop.js";
-  import { isPlayToggle } from "$lib/practice/keys.js";
+  import { practiceKeys } from "$lib/practice/keys.js";
   import {
     EXERCISES,
     SCALES,
@@ -194,19 +194,7 @@
     return `${first === last ? `Bar ${first}` : `Bars ${first}–${last}`} · ${divs}`;
   };
 
-  const handleKeys = (event) => {
-    if (isPlayToggle(event)) {
-      event.preventDefault();
-      toggle();
-      return;
-    }
-    if (event.target.closest?.("input, select, textarea")) return;
-    if (event.key === "+" || event.key === "=") {
-      stepUp();
-    } else if (event.key === "-") {
-      stepDown();
-    }
-  };
+  const handleKeys = practiceKeys({ toggle: () => loop && toggle(), faster: stepUp, slower: stepDown });
 </script>
 
 <svelte:head>

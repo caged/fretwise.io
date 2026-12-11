@@ -1,34 +1,63 @@
-import { describe, expect, it } from "vitest";
-import { isPlayToggle } from "./keys.js";
+import { describe, expect, it, vi } from "vitest";
+import { isTyping, practiceKeys } from "./keys.js";
 
-function press(target, init = {}) {
-  const event = new KeyboardEvent("keydown", { key: " ", code: "Space", bubbles: true, ...init });
-  Object.defineProperty(event, "target", { value: target });
+const press = (key, target, extra = {}) => {
+  const event = { key, code: key === " " ? "Space" : key, target, defaultPrevented: false, repeat: false, ...extra };
+  event.preventDefault = vi.fn();
   return event;
-}
+};
 
-const make = (html) => {
+const element = (html) => {
   document.body.innerHTML = html;
   return document.body.firstElementChild;
 };
 
-describe("isPlayToggle", () => {
-  it("is the space bar on the page or on a focused button", () => {
-    expect(isPlayToggle(press(document.body))).toBe(true);
-    expect(isPlayToggle(press(make("<button>Legato</button>")))).toBe(true);
-    expect(isPlayToggle(press(make('<input type="range">')))).toBe(true);
+describe("practiceKeys", () => {
+  it("starts and stops with Space, even from a focused button, without pressing it", () => {
+    const toggle = vi.fn();
+    const handle = practiceKeys({ toggle });
+    const event = press(" ", element("<button>Major</button>"));
+    handle(event);
+    expect(toggle).toHaveBeenCalledOnce();
+    expect(event.preventDefault).toHaveBeenCalled();
+    handle(press(" ", document.body));
+    expect(toggle).toHaveBeenCalledTimes(2);
   });
 
-  it("leaves typing fields, selects and switches alone", () => {
-    expect(isPlayToggle(press(make('<input type="text">')))).toBe(false);
-    expect(isPlayToggle(press(make("<select><option>A</option></select>")))).toBe(false);
-    expect(isPlayToggle(press(make("<textarea></textarea>")))).toBe(false);
-    expect(isPlayToggle(press(make('<input type="checkbox" role="switch">')))).toBe(false);
+  it("leaves Space alone in text fields and selects", () => {
+    const toggle = vi.fn();
+    const handle = practiceKeys({ toggle });
+    handle(press(" ", element('<input type="text">')));
+    handle(press(" ", element("<select><option>C</option></select>")));
+    handle(press(" ", element("<textarea></textarea>")));
+    expect(toggle).not.toHaveBeenCalled();
   });
 
-  it("ignores other keys, held repeats and modifiers", () => {
-    expect(isPlayToggle(press(document.body, { key: "Enter", code: "Enter" }))).toBe(false);
-    expect(isPlayToggle(press(document.body, { repeat: true }))).toBe(false);
-    expect(isPlayToggle(press(document.body, { shiftKey: true }))).toBe(false);
+  it("ignores a held-down Space and shortcuts with modifier keys", () => {
+    const toggle = vi.fn();
+    const handle = practiceKeys({ toggle });
+    const held = press(" ", document.body, { repeat: true });
+    handle(held);
+    handle(press(" ", document.body, { metaKey: true }));
+    expect(toggle).not.toHaveBeenCalled();
+    expect(held.preventDefault).toHaveBeenCalled();
+  });
+
+  it("changes the tempo with + and −", () => {
+    const faster = vi.fn();
+    const slower = vi.fn();
+    const handle = practiceKeys({ toggle: () => {}, faster, slower });
+    handle(press("=", document.body));
+    handle(press("-", document.body));
+    expect(faster).toHaveBeenCalledOnce();
+    expect(slower).toHaveBeenCalledOnce();
+  });
+});
+
+describe("isTyping", () => {
+  it("counts text inputs but not sliders", () => {
+    expect(isTyping(element('<input type="text">'))).toBe(true);
+    expect(isTyping(element('<input type="range">'))).toBe(false);
+    expect(isTyping(element("<button></button>"))).toBe(false);
   });
 });
