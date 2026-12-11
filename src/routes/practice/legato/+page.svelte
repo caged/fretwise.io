@@ -4,17 +4,18 @@
   import Icon from "$lib/practice/Icon.svelte";
   import PracticeNav from "$lib/practice/PracticeNav.svelte";
   import Segmented from "$lib/ui/Segmented.svelte";
-  import LegatoTab, { tabLines } from "$lib/practice/legato/LegatoTab.svelte";
+  import LegatoTab from "$lib/practice/legato/LegatoTab.svelte";
   import { createLoop } from "$lib/practice/legato/loop.js";
   import { practiceKeys } from "$lib/practice/keys.js";
   import {
-    EXERCISES,
+    WORKOUTS,
+    LADDER,
     SCALES,
     TECHNIQUES,
     DIVISIONS,
     STRING_NAMES,
-    buildExercise,
-    exerciseById,
+    buildWorkout,
+    workoutById,
     rootFret,
   } from "$lib/practice/legato/exercises.js";
 
@@ -23,29 +24,33 @@
   const STORE = "fretwise.legato";
   const MIN_BPM = 30;
   const MAX_BPM = 240;
-  const STEP = 10;
+  const STEP = LADDER.step;
+  const TOP = LADDER.top;
 
-  let exerciseId = $state(EXERCISES[0].id);
+  let workoutId = $state(WORKOUTS[0].id);
   let tonic = $state("A");
   let scale = $state("minor");
   let technique = $state("legato");
+  /** Step up 10 BPM by itself after every round, to the top tempo. */
+  let climb = $state(true);
   let backing = $state(true);
   /** Backing band level, 0–0.6. */
   let mix = $state(0.3);
   let click = $state(false);
   let countIn = $state(true);
-  /** Tempo per exercise and technique: { "ladder:legato": { bpm } } */
+  /** Tempo per workout and technique: { "ladder:legato": { bpm } } */
   let tempos = $state({});
 
   let playing = $state(false);
   let position = $state(null);
+  /** The tempo a climb finished at, until the next play. */
+  let finishedAt = $state(null);
   let loaded = $state(false);
 
-  const exercise = $derived(exerciseById(exerciseId));
-  const built = $derived(buildExercise({ exercise: exerciseId, tonic, scale, technique }));
-  const lines = $derived(tabLines(built.bars));
-  const slot = $derived(`${exerciseId}:${technique}`);
-  const bpm = $derived(tempos[slot]?.bpm ?? exercise.startBpm);
+  const workout = $derived(workoutById(workoutId));
+  const built = $derived(buildWorkout({ workout: workoutId, tonic, scale, technique }));
+  const slot = $derived(`${workoutId}:${technique}`);
+  const bpm = $derived(tempos[slot]?.bpm ?? LADDER.start);
   const techniqueInfo = $derived(TECHNIQUES.find((t) => t.id === technique));
   const keyName = $derived(`${prettyName(tonic)} ${scale}`);
   const fretRange = $derived.by(() => {
@@ -53,18 +58,12 @@
     return `frets ${Math.min(...frets)}–${Math.max(...frets)}`;
   });
 
-  // `?? null`: right after switching to a shorter exercise the playhead can
-  // still point past its last bar until the loop restarts.
+  // `?? null`: right after switching workouts the playhead can still point
+  // past the last bar until the loop restarts.
   const currentBar = $derived(position && !position.countIn ? (built.bars[position.bar] ?? null) : null);
   const beat = $derived(position ? Math.floor(position.beat) : -1);
   const pendingTempo = $derived(playing && position && position.bpm !== bpm);
-  const status = $derived.by(() => {
-    if (!playing) return "";
-    if (!position) return "Starting…";
-    if (position.countIn) return `Count-in, beat ${beat + 1}`;
-    if (!currentBar) return "Starting…";
-    return `${DIVISIONS[currentBar.div].title} · ${prettyName(currentBar.chord)}`;
-  });
+  const lastRep = $derived(currentBar ? currentBar.rep === currentBar.reps - 1 : false);
 
   const scaleOptions = SCALES.map((s) => ({ value: s.id, label: s.title }));
   const techniqueOptions = TECHNIQUES.map((t) => ({ value: t.id, label: t.title }));
@@ -74,14 +73,15 @@
   onMount(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE) ?? "{}");
-      if (EXERCISES.some((e) => e.id === saved.exerciseId)) exerciseId = saved.exerciseId;
+      if (WORKOUTS.some((w) => w.id === saved.workoutId)) workoutId = saved.workoutId;
       if (ROOTS.includes(saved.tonic)) tonic = saved.tonic;
       if (SCALES.some((s) => s.id === saved.scale)) scale = saved.scale;
       if (TECHNIQUES.some((t) => t.id === saved.technique)) technique = saved.technique;
+      if (typeof saved.climb === "boolean") climb = saved.climb;
       if (typeof saved.backing === "boolean") backing = saved.backing;
       if (typeof saved.click === "boolean") click = saved.click;
       if (Number.isFinite(saved.mix)) mix = Math.max(0, Math.min(0.6, saved.mix));
-      if (saved.tempos && typeof saved.tempos === "object") tempos = saved.tempos;
+      if (saved.workouts && typeof saved.workouts === "object") tempos = saved.workouts;
     } catch {
       // nothing saved, or storage is off
     }
@@ -89,7 +89,8 @@
   });
 
   $effect(() => {
-    const data = { exerciseId, tonic, scale, technique, backing, click, mix, tempos };
+    // Tempos are saved under `workouts`, so ones from the older exercises don't carry over.
+    const data = { workoutId, tonic, scale, technique, climb, backing, click, mix, workouts: tempos };
     if (!loaded) return;
     try {
       localStorage.setItem(STORE, JSON.stringify(data));
@@ -104,7 +105,7 @@
 
   const stepUp = () => setTempo(bpm + STEP);
   const stepDown = () => setTempo(bpm - STEP);
-  const restart = () => setTempo(exercise.startBpm);
+  const restart = () => setTempo(LADDER.start);
 
   // ---- playback ----
 
@@ -118,8 +119,22 @@
       position = loop.position();
       playing = loop.playing;
       if (playing) frame = requestAnimationFrame(step);
+      else position = null;
     };
     frame = requestAnimationFrame(step);
+  }
+
+  /** After every round of both patterns: climb a step, or finish at the top. */
+  function nextRound() {
+    if (!climb) return true;
+    if (bpm >= TOP) {
+      finishedAt = bpm;
+      return false;
+    }
+    const next = Math.min(TOP, bpm + STEP);
+    setTempo(next);
+    loop.setTempo(next);
+    return true;
   }
 
   onMount(() => {
@@ -131,6 +146,12 @@
         prepare: (midi) => player.prepare(midi),
         stop: () => player.stop(),
         band: () => player.band(),
+        lead: () => player.lead(),
+      },
+      onRound: nextRound,
+      onEnd: () => {
+        playing = false;
+        position = null;
       },
     });
     loop.setBars(built.bars);
@@ -150,7 +171,7 @@
     const level = mix;
     if (playing) player.band().volume(level);
   });
-  // A new exercise, key or technique starts over from the count-in.
+  // A new workout, key or technique starts over from the count-in.
   $effect(() => {
     const bars = built.bars;
     position = null;
@@ -163,15 +184,16 @@
       playing = false;
       position = null;
     } else {
+      finishedAt = null;
       loop.play();
       playing = true;
       follow();
     }
   }
 
-  // Keep the line that's playing in view.
+  // Keep the pattern that's playing in view.
   let tabEl = $state();
-  const lineIndex = $derived(currentBar ? lines.findIndex((l) => l.includes(currentBar)) : -1);
+  const lineIndex = $derived(currentBar ? currentBar.pattern : -1);
   let lastLine = -1;
   $effect(() => {
     const index = lineIndex;
@@ -187,11 +209,11 @@
     });
   });
 
-  const lineLabel = (line) => {
-    const first = line[0].index + 1;
-    const last = line.at(-1).index + 1;
-    const divs = [...new Set(line.map((b) => DIVISIONS[b.div].long))].join(", then ");
-    return `${first === last ? `Bar ${first}` : `Bars ${first}–${last}`} · ${divs}`;
+  const lineLabel = (pattern) => {
+    const divs = [...new Set(pattern.bars.flatMap((b) => b.beats).filter((d) => d > 1))]
+      .sort((a, b) => a - b)
+      .map((d) => DIVISIONS[d].long);
+    return `Pattern ${pattern.number}, ${pattern.title}: ${divs.join(", ")}`;
   };
 
   const handleKeys = practiceKeys({ toggle: () => loop && toggle(), faster: stepUp, slower: stepDown });
@@ -208,20 +230,20 @@
 <section class="hero">
   <h1 class="fw-display">Legato</h1>
   <p class="fw-lead">
-    Hammer-ons and pull-offs over a backing band. Start slow, loop it until it's smooth, then step up 10 BPM.
-    Every exercise works in any key.
+    Two short patterns over a backing band, three reps each, then 10 BPM faster. Start slow and climb.
+    Every workout works in any key.
   </p>
 </section>
 
 <section class="pick" aria-labelledby="exercise-title">
   <h2 id="exercise-title">Exercise</h2>
   <div class="exercises">
-    {#each EXERCISES as option (option.id)}
+    {#each WORKOUTS as option (option.id)}
       <button
         type="button"
         class="fw-option"
-        aria-pressed={exerciseId === option.id}
-        onclick={() => (exerciseId = option.id)}>
+        aria-pressed={workoutId === option.id}
+        onclick={() => (workoutId = option.id)}>
         <span class="option-head">
           <span class="option-title">{option.title}</span>
         </span>
@@ -262,9 +284,13 @@
     </button>
     <div class="where" aria-live="polite">
       <span class="where-bar">
-        {#if currentBar}Bar {currentBar.index + 1} of {built.bars.length}{:else}{exercise.title}{/if}
+        {#if currentBar}Rep {currentBar.rep + 1} of {currentBar.reps}{:else if position?.countIn}Count-in{:else}{workout.title}{/if}
       </span>
-      <span class="fw-muted">{status}</span>
+      {#if lastRep}
+        <span class="last-rep">Last rep</span>
+      {:else if finishedAt && !playing}
+        <span class="fw-muted">Done at {finishedAt} BPM</span>
+      {/if}
     </div>
     <div class="beats" aria-hidden="true">
       {#each Array(4) as _, i (i)}
@@ -283,6 +309,7 @@
   </div>
 
   <div class="toggles">
+    <button type="button" class="fw-toggle" aria-pressed={climb} onclick={() => (climb = !climb)}><Icon name="plus" /> Climb to {TOP}</button>
     <button type="button" class="fw-toggle" aria-pressed={backing} onclick={() => (backing = !backing)}><Icon name="loop" /> Backing</button>
     <input
       class="fw-range mix"
@@ -299,9 +326,9 @@
 </div>
 
 <div class="ladder">
-  <span class="fw-muted">Start at <strong>{exercise.startBpm}</strong></span>
-  {#if bpm !== exercise.startBpm}
-    <button type="button" class="cs-btn cs-btn--link" onclick={restart}>Back to {exercise.startBpm} BPM</button>
+  <span class="fw-muted">Start at <strong>{LADDER.start}</strong></span>
+  {#if bpm !== LADDER.start}
+    <button type="button" class="cs-btn cs-btn--link" onclick={restart}>Back to {LADDER.start} BPM</button>
   {/if}
   <span class="fw-muted keys">Space plays and stops · + and − change the tempo</span>
 </div>
@@ -309,15 +336,16 @@
 <div class="body">
   <section class="tab" aria-labelledby="tab-title" bind:this={tabEl}>
     <div class="tab-head">
-      <h2 id="tab-title">{exercise.title} in {keyName}</h2>
-      <span class="fw-muted">{TECHNIQUES.find((t) => t.id === technique).title}</span>
+      <h2 id="tab-title">{workout.title} in {keyName}</h2>
+      <span class="fw-muted">{techniqueInfo.title}</span>
     </div>
-    {#each lines as line, i (i)}
-      <div class="line" data-line={i}>
+    {#each built.patterns as pattern, i (pattern.number)}
+      <div class="line" class:is-now={i === lineIndex} data-line={i}>
+        <h3 class="line-title">Pattern {pattern.number} <span class="fw-muted">{pattern.title}</span></h3>
         <LegatoTab
-          bars={line}
-          playhead={i === lineIndex && position ? { bar: position.bar, beat: position.beat } : null}
-          label="{exercise.title}, {lineLabel(line)}" />
+          bars={pattern.bars}
+          playhead={i === lineIndex && position ? { bar: currentBar.tabIndex, beat: position.beat } : null}
+          label={lineLabel(pattern)} />
       </div>
     {/each}
   </section>
@@ -341,13 +369,13 @@
           <dd>Pick, or pluck with your middle finger.</dd>
         {/if}
         <dt><span class="trip">3</span> <span class="trip">6</span></dt>
-        <dd>Triplets and sextuplets: three or six notes to a beat.</dd>
+        <dd>Triplets and sextuplets: three or six notes to a beat. The note value changes from beat to beat.</dd>
       </dl>
     </div>
     <div class="tips">
       <h3>Tips</h3>
       <ul>
-        {#each exercise.tips as tip (tip)}
+        {#each workout.tips as tip (tip)}
           <li>{tip}</li>
         {/each}
       </ul>
@@ -564,8 +592,27 @@
   }
 
   .line {
-    margin-bottom: var(--space-6);
+    margin-bottom: var(--space-8);
     scroll-margin-top: 140px;
+  }
+
+  .line-title {
+    margin: 0 0 var(--space-1);
+    font-size: 15px;
+  }
+
+  .line-title .fw-muted {
+    font-family: var(--font-body);
+    font-weight: 400;
+  }
+
+  .line.is-now .line-title {
+    color: var(--accent-ink);
+  }
+
+  .last-rep {
+    color: var(--accent-ink);
+    font-weight: 600;
   }
 
   .notes {

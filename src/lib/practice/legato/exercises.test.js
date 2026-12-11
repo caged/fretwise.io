@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  EXERCISES,
+  WORKOUTS,
   BEATS,
   articulate,
   backingBar,
   barChords,
-  buildExercise,
+  buildWorkout,
   chordVoicing,
   rootFret,
   scaleShape,
@@ -45,17 +45,27 @@ describe("scaleShape", () => {
   });
 });
 
-describe("EXERCISES", () => {
-  it.each(EXERCISES.map((e) => [e.id, e]))("%s fills every bar exactly", (_, exercise) => {
-    exercise.bars.forEach((bar) => {
-      const units = bar.notes.reduce((sum, n) => sum + (Array.isArray(n) ? 1 : n.len), 0);
-      expect(units).toBe(bar.div * BEATS);
-    });
+describe("WORKOUTS", () => {
+  it.each(WORKOUTS.map((w) => [w.id, w]))("%s has two patterns of full 4/4 bars", (_, workout) => {
+    expect(workout.patterns).toHaveLength(2);
+    workout.patterns.forEach((pattern) =>
+      pattern.bars.forEach((bar) => {
+        expect(bar).toHaveLength(BEATS);
+        bar.forEach((b) => {
+          expect(b.refs).toHaveLength(b.div);
+          b.refs.forEach(([string, step]) => {
+            expect(string).toBeGreaterThanOrEqual(0);
+            expect(string).toBeLessThan(6);
+            expect([0, 1, 2]).toContain(step);
+          });
+        });
+      }),
+    );
   });
 
-  it("climbs the ladder from eighths to sextuplets", () => {
-    const ladder = EXERCISES.find((e) => e.id === "ladder");
-    expect(ladder.bars.map((b) => b.div)).toEqual([2, 2, 3, 3, 4, 4, 6, 6]);
+  it("changes note value from beat to beat", () => {
+    const { patterns } = buildWorkout({ workout: "ladder" });
+    expect(patterns[0].bars.map((b) => b.beats.join(""))).toEqual(["3361", "2461"]);
   });
 });
 
@@ -78,9 +88,10 @@ describe("articulate", () => {
   });
 
   it("keeps alternate picking's downstrokes on the beat after a held note", () => {
-    const { bars } = buildExercise({ exercise: "fours", tonic: "E", scale: "minor", technique: "alternate" });
-    expect(bars[4].notes[0]).toMatchObject({ beat: 0, stroke: "down" });
-    expect(bars[4].notes[1].stroke).toBe("up");
+    const { bars } = buildWorkout({ workout: "ladder", tonic: "E", scale: "minor", technique: "alternate" });
+    const afterHeld = bars[1].notes[0];
+    expect(afterHeld).toMatchObject({ beat: 0, stroke: "down" });
+    expect(bars[1].notes[1].stroke).toBe("up");
   });
 
   it("plucks a higher new string with a finger for hybrid picking", () => {
@@ -88,10 +99,10 @@ describe("articulate", () => {
   });
 });
 
-describe("buildExercise", () => {
-  it("transposes the same exercise to a new key", () => {
-    const inA = buildExercise({ exercise: "pedal", tonic: "A", scale: "minor" });
-    const inC = buildExercise({ exercise: "pedal", tonic: "C", scale: "minor" });
+describe("buildWorkout", () => {
+  it("transposes the same workout to a new key", () => {
+    const inA = buildWorkout({ workout: "top", tonic: "A", scale: "minor" });
+    const inC = buildWorkout({ workout: "top", tonic: "C", scale: "minor" });
     const shift = inC.bars[0].notes[0].midi - inA.bars[0].notes[0].midi;
     expect(shift).toBe(3);
     inA.bars.forEach((bar, b) =>
@@ -99,16 +110,40 @@ describe("buildExercise", () => {
     );
   });
 
-  it("times notes in beats from the bar line", () => {
-    const { bars } = buildExercise({ exercise: "climb", tonic: "E", scale: "minor" });
-    expect(bars[0].notes.map((n) => n.beat).slice(0, 4)).toEqual([0, 1 / 3, 2 / 3, 1]);
-    expect(bars.at(-1).notes.at(-1)).toMatchObject({ beat: 3, dur: 1, fret: 12, string: 0 });
+  it("times every beat by its own note value", () => {
+    const { bars } = buildWorkout({ workout: "ladder", tonic: "A", scale: "minor" });
+    const beats = bars[0].notes.map((n) => +n.beat.toFixed(3));
+    expect(beats.slice(0, 7)).toEqual([0, 0.333, 0.667, 1, 1.333, 1.667, 2]);
+    expect(beats.slice(6, 13)).toEqual([2, 2.167, 2.333, 2.5, 2.667, 2.833, 3]);
+    expect(bars[0].notes.at(-1)).toMatchObject({ beat: 3, dur: 1 });
   });
 
-  it("puts a chord from the key under every bar", () => {
-    const { chords } = buildExercise({ exercise: "ladder", tonic: "A", scale: "minor" });
-    expect(chords).toEqual(["Am", "Am", "F", "F", "C", "C", "G", "G"]);
+  it("plays each pattern for its reps, then the next", () => {
+    const { bars } = buildWorkout({ workout: "ladder", reps: 3 });
+    expect(bars).toHaveLength(12);
+    expect(bars.map((b) => `${b.pattern}${b.rep}`).join(" ")).toBe(
+      "00 00 01 01 02 02 10 10 11 11 12 12",
+    );
+    expect(bars.map((b) => b.tabIndex)).toEqual([0, 1, 0, 1, 0, 1, 2, 3, 2, 3, 2, 3]);
+  });
+
+  it("keeps the same chords under every rep of a pattern", () => {
+    const { bars, patterns } = buildWorkout({ workout: "ladder", tonic: "A", scale: "minor" });
+    expect(bars.map((b) => b.chord).slice(0, 6)).toEqual(["Am", "F", "Am", "F", "Am", "F"]);
+    expect(patterns[1].bars.map((b) => b.chord)).toEqual(["C", "G"]);
     expect(barChords("G", "major", 4, 1)).toEqual(["G", "Em", "C", "D"]);
+  });
+
+  it("slurs inside a string and picks each new one for legato", () => {
+    const { bars } = buildWorkout({ workout: "ladder", tonic: "A", scale: "minor" });
+    expect(bars[2].notes.slice(0, 7).map((n) => n.how)).toEqual(["pick", "hammer", "hammer", "pick", "hammer", "hammer", "pick"]);
+    expect(bars[2].notes.slice(7, 12).map((n) => n.how)).toEqual(["hammer", "hammer", "pull", "pull", "hammer"]);
+  });
+
+  it("puts the low-string workout three strings down", () => {
+    const top = buildWorkout({ workout: "top" });
+    const low = buildWorkout({ workout: "low" });
+    low.bars[0].notes.forEach((n, i) => expect(n.string).toBe(top.bars[0].notes[i].string - 3));
   });
 });
 
@@ -119,6 +154,8 @@ describe("backing", () => {
 
   it("plays a rock beat with eighth-note bass", () => {
     const bar = backingBar("C");
+    expect(bar.filter((e) => e.part === "hat")).toHaveLength(8);
+    expect(backingBar("C", { bpm: 50 }).filter((e) => e.part === "hat")).toHaveLength(16);
     expect(bar.filter((e) => e.part === "snare").map((e) => e.beat)).toEqual([1, 3]);
     expect(bar.filter((e) => e.part === "bass")).toHaveLength(8);
     expect(bar.filter((e) => e.part === "pad")).toHaveLength(1);

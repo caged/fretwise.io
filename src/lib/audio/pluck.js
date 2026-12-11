@@ -30,7 +30,15 @@ export const DEFAULTS = {
   brightDecay: 0.55,
   /** Longest render, in seconds; the tail fades out before this. */
   maxSeconds: 5,
+  /** Filter through an acoustic body. Off for an electric, whose amp does the shaping. */
+  body: true,
 };
+
+/** An electric's bare string: no body, a little brighter and longer. */
+const ELECTRIC_TRIM = [
+  ["highpass", 70, 0.7, 0],
+  ["lowpass", 9000, 0.6, 0],
+];
 
 /** Small seeded PRNG so a render can be repeated exactly (mulberry32). */
 export function random(seed = (Math.random() * 2 ** 32) >>> 0) {
@@ -178,6 +186,8 @@ const BODY = [
  * @param {number} options.sampleRate - Output sample rate
  * @param {number} [options.velocity=0.8] - 0..1, how hard the string is picked
  * @param {number} [options.seed] - Seed for the pick noise
+ * @param {boolean} [options.body=true] - Shape through an acoustic body;
+ *   false leaves a bare (electric) string. Other DEFAULTS keys override too.
  * @returns {Float32Array} Mono samples, peak around `0.5 * velocity`
  *
  * @example
@@ -226,7 +236,7 @@ export function renderPluck({ midi, sampleRate, velocity = 0.8, seed, ...opts })
     out[i] += (rand() * 2 - 1) * env * env * 0.12 * velocity;
   }
 
-  for (const [type, f, q, db] of BODY) {
+  for (const [type, f, q, db] of cfg.body ? BODY : ELECTRIC_TRIM) {
     if (f < sampleRate / 2) filterInPlace(out, biquad(type, f, q, db, sampleRate));
   }
 

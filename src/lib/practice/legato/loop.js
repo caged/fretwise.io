@@ -8,8 +8,9 @@
  * never stretches halfway through.
  *
  * The loop only knows an `audio` object with `time()`, `play()`, `click()`,
- * `stop()` and optionally `prepare()` and `band()`, so tests can drive it
- * with a fake clock.
+ * `stop()` and optionally `prepare()`, `band()` and `lead()` (the electric
+ * lead that plays real slurs; without it notes go to `play()`), so tests can
+ * drive it with a fake clock.
  */
 import { BEATS, backingBar } from "./exercises.js";
 
@@ -26,10 +27,10 @@ export const SOUND = {
 };
 
 /** Every event of a bar, sorted by beat: notes, clicks and the band. */
-export function barEvents(bar, { click = false, backing = true } = {}) {
+export function barEvents(bar, { click = false, backing = true, bpm = 80 } = {}) {
   const events = bar.notes.map((note) => ({ beat: note.beat, kind: "note", note }));
   if (click) for (let b = 0; b < BEATS; b++) events.push({ beat: b, kind: "click", accent: b === 0 });
-  if (backing) backingBar(bar.chord).forEach((event) => events.push({ beat: event.beat, kind: "band", event }));
+  if (backing) backingBar(bar.chord, { bpm }).forEach((event) => events.push({ beat: event.beat, kind: "band", event }));
   return events.sort((a, b) => a.beat - b.beat);
 }
 
@@ -39,6 +40,11 @@ const COUNT_IN = Array.from({ length: BEATS }, (_, b) => ({ beat: b, kind: "clic
  * @param {Object} options
  * @param {Object} options.audio - The app's player (lib/player.js)
  * @param {(event: { midi: number, at: number, note: Object }) => void} [options.onNote]
+ * @param {(round: number) => boolean|void} [options.onRound] - Called as the
+ *   bars come round to the start again (round 1, 2…), before the first bar
+ *   of the new round is timed, so a tempo set here applies to it. Return
+ *   false to finish instead.
+ * @param {() => void} [options.onEnd] - When a finished run has sounded out
  * @param {() => number} [options.perfNow]
  * @param {(fn: () => void, ms: number) => any} [options.setTimer]
  * @param {(id: any) => void} [options.clearTimer]
@@ -46,6 +52,8 @@ const COUNT_IN = Array.from({ length: BEATS }, (_, b) => ({ beat: b, kind: "clic
 export function createLoop({
   audio,
   onNote = () => {},
+  onRound = () => {},
+  onEnd = () => {},
   perfNow = () => performance.now(),
   setTimer = (fn, ms) => setInterval(fn, ms),
   clearTimer = (id) => clearInterval(id),
@@ -66,13 +74,21 @@ export function createLoop({
   let next = 0;
   /** Bar starts already scheduled, for the playhead: { when, bar, bpm }. */
   let starts = [];
+  let round = 0;
+  /** When the last bar of a finished run ends, or null while it carries on. */
+  let endAt = null;
 
   let bandRef = null;
   const band = () => (backingOn && audio.band ? (bandRef ??= audio.band()) : null);
+  let leadRef = null;
+  const lead = () => (audio.lead ? (leadRef ??= audio.lead()) : null);
 
   function prepare(index) {
     const bar = bars[index];
-    if (bar && audio.prepare) audio.prepare([...new Set(bar.notes.map((n) => n.midi))]);
+    if (!bar) return;
+    const midi = [...new Set(bar.notes.map((n) => n.midi))];
+    if (lead()) lead().prepare(midi);
+    else audio.prepare?.(midi);
   }
 
   function enterBar(index, when) {
@@ -80,7 +96,7 @@ export function createLoop({
     barStart = when;
     barBpm = bpm;
     next = 0;
-    events = index < 0 ? COUNT_IN : barEvents(bars[index], { click: clickOn, backing: backingOn });
+    events = index < 0 ? COUNT_IN : barEvents(bars[index], { click: clickOn, backing: backingOn, bpm: barBpm });
     starts.push({ when, bar: index, bpm: barBpm });
     prepare(index < 0 ? 0 : (index + 1) % bars.length);
   }
@@ -93,21 +109,38 @@ export function createLoop({
       band()?.play(event.event, when, beatSeconds);
     } else {
       const { note } = event;
-      const sound = SOUND[note.how] ?? SOUND.pick;
-      audio.play([note.midi], 0, { when, damp: "all", strings: [note.string], level: sound.level, tone: sound.tone });
+      if (lead()) {
+        lead().play(note, when);
+      } else {
+        const sound = SOUND[note.how] ?? SOUND.pick;
+        audio.play([note.midi], 0, { when, damp: "all", strings: [note.string], level: sound.level, tone: sound.tone });
+      }
       onNote({ midi: note.midi, note, at: perfNow() + (when - audio.time()) * 1000 });
     }
   }
 
   function tick() {
     if (!playing) return;
+    if (endAt !== null) {
+      if (audio.time() >= endAt) {
+        halt();
+        starts = [];
+        onEnd();
+      }
+      return;
+    }
     const horizon = audio.time() + LOOKAHEAD;
     for (;;) {
       const beatSeconds = 60 / barBpm;
       if (next >= events.length) {
         const end = barStart + BEATS * beatSeconds;
         if (end >= horizon) break;
-        enterBar((barIndex + 1) % bars.length, end);
+        const following = (barIndex + 1) % bars.length;
+        if (following === 0 && barIndex >= 0 && onRound(++round) === false) {
+          endAt = end;
+          break;
+        }
+        enterBar(following, end);
         continue;
       }
       const when = barStart + events[next].beat * beatSeconds;
@@ -126,12 +159,15 @@ export function createLoop({
     timer = null;
     audio.stop();
     bandRef?.stop();
+    leadRef?.stop();
   }
 
   function play() {
     halt();
     if (!bars.length) return;
     starts = [];
+    round = 0;
+    endAt = null;
     prepare(0);
     enterBar(countIn ? -1 : 0, audio.time() + LEAD_IN);
     playing = true;
