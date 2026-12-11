@@ -6,6 +6,7 @@
   import Segmented from "$lib/ui/Segmented.svelte";
   import LegatoTab, { tabLines } from "$lib/practice/legato/LegatoTab.svelte";
   import { createLoop } from "$lib/practice/legato/loop.js";
+  import { isPlayToggle } from "$lib/practice/keys.js";
   import {
     EXERCISES,
     SCALES,
@@ -194,11 +195,13 @@
   };
 
   const handleKeys = (event) => {
-    if (event.target.closest("input, select, textarea, button, a")) return;
-    if (event.key === " ") {
+    if (isPlayToggle(event)) {
       event.preventDefault();
       toggle();
-    } else if (event.key === "+" || event.key === "=") {
+      return;
+    }
+    if (event.target.closest?.("input, select, textarea")) return;
+    if (event.key === "+" || event.key === "=") {
       stepUp();
     } else if (event.key === "-") {
       stepDown();
