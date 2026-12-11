@@ -2,30 +2,24 @@
   /** Space before the first note of a bar. */
   export const PAD = 18;
   const LEFT = 34;
-  const LINE_WIDTH = 1140;
 
-  /** Width of one beat: wide enough for its notes, never cramped for slow ones. */
-  export const beatWidth = (div) => Math.max(div * 22, 64);
-  export const barWidth = (bar) => PAD + 4 * beatWidth(bar.div);
-
-  /** Splits bars into lines of tab that each fit the page width. */
-  export function tabLines(bars, width = LINE_WIDTH - LEFT - 6) {
-    const lines = [];
-    let line = [];
-    let used = 0;
-    for (const bar of bars) {
-      const w = barWidth(bar);
-      if (line.length && used + w > width) {
-        lines.push(line);
-        line = [];
-        used = 0;
-      }
-      line.push(bar);
-      used += w;
+  /**
+   * Width of one beat: room for its notes at the speed of its fastest one
+   * (a beat with a 16th-note triplet is as wide as a sextuplet), never
+   * cramped for slow ones.
+   */
+  export const beatWidth = (beat) => Math.max(Math.round(1 / Math.min(...beat.durs)) * 22, beat.count * 22, 64);
+  /** Where each beat of a bar starts, from the first note, and the bar's width. */
+  export function barLayout(bar) {
+    const offsets = [];
+    let x = 0;
+    for (const beat of bar.beats) {
+      offsets.push(x);
+      x += beatWidth(beat);
     }
-    if (line.length) lines.push(line);
-    return lines;
+    return { offsets, width: PAD + x };
   }
+  export const barWidth = (bar) => barLayout(bar).width;
 </script>
 
 <script>
@@ -36,8 +30,10 @@
    * triplets and sextuplets numbered. The bar that is playing is tinted and
    * the note that is sounding turns the accent colour.
    *
-   * `bars` come from buildExercise (exercises.js); `playhead` is
-   * `{ bar, beat }` or null.
+   * Every beat has its own rhythm (bar.beats), so each beat is as wide as
+   * its notes need, and notes sit where they fall in time. `bars` are one pattern's tab bars from
+   * buildWorkout (exercises.js); `playhead` is `{ bar, beat }` with the
+   * tab bar's index, or null.
    */
   import { prettyName } from "../../theory.js";
 
@@ -57,7 +53,11 @@
   const width = $derived(right + 4);
 
   const yFor = (string) => TOP + (STRINGS - 1 - string) * GAP;
-  const noteX = (i, beat) => starts[i] + PAD + beat * beatWidth(bars[i].div);
+  const layouts = $derived(bars.map(barLayout));
+  function noteX(i, beat) {
+    const whole = Math.min(bars[i].beats.length - 1, Math.floor(beat + 1e-9));
+    return starts[i] + PAD + layouts[i].offsets[whole] + (beat - whole) * beatWidth(bars[i].beats[whole]);
+  }
 
   const local = $derived(playhead ? bars.findIndex((b) => b.index === playhead.bar) : -1);
   const playX = $derived(local >= 0 ? noteX(local, playhead.beat) : null);
@@ -73,14 +73,28 @@
 
   /** The notes of a bar grouped by beat, for stems and beams. */
   function beats(bar) {
-    return [0, 1, 2, 3].map((b) => bar.notes.filter((n) => n.beat >= b - 1e-9 && n.beat < b + 1 - 1e-9));
+    return bar.beats.map((_, b) => bar.notes.filter((n) => n.beat >= b - 1e-9 && n.beat < b + 1 - 1e-9));
+  }
+  /** Beams on a note's stem: eighths and triplets one, 16ths and sextuplets two. */
+  const beamsFor = (dur) => (dur < 0.3 ? 2 : dur < 0.9 ? 1 : 0);
+  const isTuplet = (dur) => Math.round(1 / dur) % 3 === 0;
+  /** Runs of tuplet notes in a beat (a triplet or a sextuplet), to number them. */
+  function tuplets(notes) {
+    const runs = [];
+    notes.forEach((note, k) => {
+      if (!isTuplet(note.dur)) return;
+      const last = runs.at(-1);
+      if (last && last.end === k - 1 && Math.abs(notes[k - 1].dur - note.dur) < 1e-6) last.end = k;
+      else runs.push({ start: k, end: k });
+    });
+    return runs;
   }
 
   const knock = (fret) => (fret > 9 ? 16 : 10);
 </script>
 
 <div class="tab-scroll">
-  <svg viewBox="0 0 {width} {HEIGHT}" role="img" aria-label={label} style="max-width: {(width / 1140) * 100}%">
+  <svg viewBox="0 0 {width} {HEIGHT}" role="img" aria-label={label} style="max-width: {Math.min(100, (width / 800) * 100)}%">
     {#if local >= 0}
       <rect class="now" x={starts[local] + 1} y="2" width={barWidth(bars[local]) - 2} height={HEIGHT - 4} rx="8" />
     {/if}
@@ -101,7 +115,6 @@
       {#if chordChanged}
         <text class="chord" class:is-now={i === local} x={starts[i] + 10} y="20">{prettyName(bar.chord)}</text>
       {/if}
-      <text class="bar-number" x={starts[i] + 4} y={TOP - 4}>{bar.index + 1}</text>
 
       {#each bar.notes as note, n (n)}
         {@const x = noteX(i, note.beat)}
@@ -124,17 +137,18 @@
       {#each beats(bar) as group, b (b)}
         {#if group.length}
           {@const xs = group.map((note) => noteX(i, note.beat))}
+          {@const beams = group.map((note) => beamsFor(note.dur))}
           {#each xs as x, k (k)}
             <line class="stem" x1={x} y1={STEM_TOP} x2={x} y2={STEM_BOTTOM} />
           {/each}
-          {#if group.length > 1}
+          {#if xs.length > 1 && beams.every((n) => n > 0)}
             <line class="beam" x1={xs[0]} y1={STEM_BOTTOM} x2={xs.at(-1)} y2={STEM_BOTTOM} />
-            {#if bar.div >= 4}
+            {#if beams.every((n) => n > 1)}
               <line class="beam" x1={xs[0]} y1={STEM_BOTTOM - 5} x2={xs.at(-1)} y2={STEM_BOTTOM - 5} />
             {/if}
-            {#if bar.div === 3 || bar.div === 6}
-              <text class="tuplet" x={(xs[0] + xs.at(-1)) / 2} y={STEM_BOTTOM + 13}>{bar.div}</text>
-            {/if}
+            {#each tuplets(group) as run (run.start)}
+              <text class="tuplet" x={(xs[run.start] + xs[run.end]) / 2} y={STEM_BOTTOM + 13}>{run.end - run.start + 1}</text>
+            {/each}
           {/if}
         {/if}
       {/each}
@@ -191,12 +205,6 @@
 
   .chord.is-now {
     fill: var(--accent-ink);
-  }
-
-  .bar-number {
-    fill: var(--ink-muted);
-    font-family: var(--font-body);
-    font-size: 10px;
   }
 
   .mark {
