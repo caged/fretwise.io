@@ -5,6 +5,7 @@
   import { createTransport } from "$lib/practice/transport.js";
   import PracticeSetup from "$lib/practice/PracticeSetup.svelte";
   import PracticePlayer from "$lib/practice/PracticePlayer.svelte";
+  import PracticeNav from "$lib/practice/PracticeNav.svelte";
 
   const { player } = getContext("app");
 
@@ -136,6 +137,7 @@
 </svelte:head>
 
 {#if view === "setup"}
+  <PracticeNav />
   <PracticeSetup
     bind:settings
     bind:bpm
