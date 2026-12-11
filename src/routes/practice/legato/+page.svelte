@@ -33,7 +33,7 @@
   let mix = $state(0.3);
   let click = $state(false);
   let countIn = $state(true);
-  /** Tempo and best smooth tempo per exercise and technique: { "ladder:legato": { bpm, best } } */
+  /** Tempo per exercise and technique: { "ladder:legato": { bpm } } */
   let tempos = $state({});
 
   let playing = $state(false);
@@ -45,7 +45,6 @@
   const lines = $derived(tabLines(built.bars));
   const slot = $derived(`${exerciseId}:${technique}`);
   const bpm = $derived(tempos[slot]?.bpm ?? exercise.startBpm);
-  const best = $derived(tempos[slot]?.best ?? null);
   const techniqueInfo = $derived(TECHNIQUES.find((t) => t.id === technique));
   const keyName = $derived(`${prettyName(tonic)} ${scale}`);
   const fretRange = $derived.by(() => {
@@ -98,17 +97,11 @@
     }
   });
 
-  function setTempo(value, { smooth = false } = {}) {
-    const next = Math.max(MIN_BPM, Math.min(MAX_BPM, value));
-    const record = tempos[slot] ?? { bpm, best: null };
-    tempos[slot] = {
-      bpm: next,
-      best: smooth ? Math.max(record.best ?? 0, bpm) : record.best,
-    };
+  function setTempo(value) {
+    tempos[slot] = { bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, value)) };
   }
 
-  /** "That was smooth": log this tempo as a best and go up 10. */
-  const stepUp = () => setTempo(bpm + STEP, { smooth: true });
+  const stepUp = () => setTempo(bpm + STEP);
   const stepDown = () => setTempo(bpm - STEP);
   const restart = () => setTempo(exercise.startBpm);
 
@@ -292,17 +285,12 @@
   </div>
 
   <div class="tempo" role="group" aria-label="Tempo">
-    <button type="button" class="cs-btn cs-btn--secondary step" onclick={stepDown} disabled={bpm <= MIN_BPM}>−{STEP}</button>
+    <button type="button" class="cs-btn cs-btn--secondary step" aria-label="Slower by {STEP} BPM" onclick={stepDown} disabled={bpm <= MIN_BPM}>−{STEP}</button>
     <div class="bpm" aria-live="polite">
       <span class="bpm-value">{bpm}</span>
       <span class="fw-muted">BPM{#if pendingTempo} · next bar{/if}</span>
     </div>
-    <button
-      type="button"
-      class="cs-btn cs-btn--primary step"
-      onclick={stepUp}
-      disabled={bpm >= MAX_BPM}
-      title="Logs this tempo as smooth and goes up 10 BPM">Smooth · +{STEP}</button>
+    <button type="button" class="cs-btn cs-btn--secondary step" aria-label="Faster by {STEP} BPM" onclick={stepUp} disabled={bpm >= MAX_BPM}>+{STEP}</button>
   </div>
 
   <div class="toggles">
@@ -323,7 +311,6 @@
 
 <div class="ladder">
   <span class="fw-muted">Start at <strong>{exercise.startBpm}</strong></span>
-  <span class="fw-muted">Smooth so far: <strong>{best ? `${best} BPM` : "not yet"}</strong></span>
   {#if bpm !== exercise.startBpm}
     <button type="button" class="cs-btn cs-btn--link" onclick={restart}>Back to {exercise.startBpm} BPM</button>
   {/if}
