@@ -38,7 +38,7 @@
   let sound = $state("strum");
   let click = $state(true);
   let countIn = $state(true);
-  /** Tempo and best smooth tempo per drill: { around: { bpm, best } } */
+  /** Tempo per drill: { around: { bpm } } */
   let tempos = $state({});
 
   let playing = $state(false);
@@ -51,7 +51,6 @@
   const uses = $derived(new Set(drill.uses));
   const bars = $derived(buildDrill({ drill: drillId, root, quality, set, inversion, sound }));
   const bpm = $derived(tempos[drillId]?.bpm ?? drill.startBpm);
-  const best = $derived(tempos[drillId]?.best ?? null);
 
   const liveBar = $derived(playing && position && !position.countIn ? position.bar : null);
   const barIndex = $derived(Math.min(liveBar ?? picked, Math.max(0, bars.length - 1)));
@@ -132,14 +131,11 @@
     }
   });
 
-  function setTempo(value, { smooth = false } = {}) {
-    const next = Math.max(MIN_BPM, Math.min(MAX_BPM, value));
-    const record = tempos[drillId] ?? { bpm, best: null };
-    tempos[drillId] = { bpm: next, best: smooth ? Math.max(record.best ?? 0, bpm) : record.best };
+  function setTempo(value) {
+    tempos[drillId] = { bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, value)) };
   }
 
-  /** "That was smooth": log this tempo as a best and go up 10. */
-  const stepUp = () => setTempo(bpm + STEP, { smooth: true });
+  const stepUp = () => setTempo(bpm + STEP);
   const stepDown = () => setTempo(bpm - STEP);
   const restart = () => setTempo(drill.startBpm);
 
@@ -323,17 +319,22 @@
   </div>
 
   <div class="tempo" role="group" aria-label="Tempo">
-    <button type="button" class="cs-btn cs-btn--secondary step" onclick={stepDown} disabled={bpm <= MIN_BPM}>−{STEP}</button>
+    <button
+      type="button"
+      class="cs-btn cs-btn--secondary step"
+      aria-label="Slower by {STEP} BPM"
+      onclick={stepDown}
+      disabled={bpm <= MIN_BPM}>−{STEP}</button>
     <div class="bpm" aria-live="polite">
       <span class="bpm-value">{bpm}</span>
       <span class="fw-muted">BPM</span>
     </div>
     <button
       type="button"
-      class="cs-btn cs-btn--primary step"
+      class="cs-btn cs-btn--secondary step"
+      aria-label="Faster by {STEP} BPM"
       onclick={stepUp}
-      disabled={bpm >= MAX_BPM}
-      title="Logs this tempo as smooth and goes up 10 BPM">Smooth · +{STEP}</button>
+      disabled={bpm >= MAX_BPM}>+{STEP}</button>
   </div>
 
   <div class="toggles">
@@ -344,7 +345,6 @@
 
 <div class="ladder">
   <span class="fw-muted">Start at <strong>{drill.startBpm}</strong></span>
-  <span class="fw-muted">Smooth so far: <strong>{best ? `${best} BPM` : "not yet"}</strong></span>
   {#if bpm !== drill.startBpm}
     <button type="button" class="cs-btn cs-btn--link" onclick={restart}>Back to {drill.startBpm} BPM</button>
   {/if}
