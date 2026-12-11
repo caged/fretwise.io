@@ -5,6 +5,7 @@
   const pages = [
     { href: "/practice/progressions", label: "Chord progressions" },
     { href: "/practice/legato", label: "Legato" },
+    { href: "/practice/triads", label: "Triad shapes" },
   ];
 </script>
 
