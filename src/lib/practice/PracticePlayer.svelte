@@ -206,7 +206,7 @@
 <ol class="stages">
   {#each stages as stage, i (stage.id)}
     <li class:is-off={!stage.on}>
-      <button type="button" class="stage" disabled={!stage.on} onclick={() => onseek(stage.first)}>
+      <button type="button" class="stage" aria-current={stage.state === "now" ? "step" : undefined} disabled={!stage.on} onclick={() => onseek(stage.first)}>
         <span class="stage-head">
           {#if stage.state === "done"}
             <span class="stage-icon is-done"><Icon name="check" size={14} /></span>
@@ -214,7 +214,6 @@
             <span class="stage-icon" class:is-now={stage.state === "now"}>{i + 1}</span>
           {/if}
           <span class="stage-title">{stage.title}</span>
-          {#if stage.state === "now"}<span class="fw-tag fw-tag--accent">Now</span>{/if}
           {#if !stage.on}<span class="fw-tag">Off</span>{/if}
         </span>
         <span class="track"><span style="width: {stage.done * 100}%"></span></span>
@@ -262,11 +261,6 @@
   {#each lines as l, i (i)}
     {@const state = i < lineIndex ? "done" : i === lineIndex ? "now" : "next"}
     <div class="line" class:is-done={state === "done"} data-line={i}>
-      <p class="line-head">
-        <span class="line-stage">{stageTitle(l.stage)}</span>
-        {#if state === "now" && playing}<span class="fw-tag fw-tag--accent">Playing</span>{/if}
-        <span class="fw-muted">{lineLabel(l)}{state === "done" ? " · done" : ""}</span>
-      </p>
       <TabLine
         bars={l.bars}
         playhead={state === "now" ? (playhead ?? pausedHead) : null}
@@ -645,17 +639,5 @@
     opacity: 0.6;
   }
 
-  .line-head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    margin: 0 0 var(--space-2);
-  }
 
-  .line-stage {
-    font-family: var(--font-display);
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--ink);
-  }
 </style>
