@@ -232,11 +232,15 @@
     <div class="chord-grid" style="--cols: {line.bars.length}">
       {#each line.bars as bar (bar.index)}
         {@const isNow = bar.index === current.index}
-        {@const isNext = bar.index === current.index + 1}
-        <button type="button" class="chord-card" class:is-now={isNow} onclick={() => onseek(bar.index)} aria-label="Play from bar {bar.index + 1}, {prettyName(bar.chord)}">
+        <button
+          type="button"
+          class="chord-card"
+          class:is-now={isNow}
+          aria-current={isNow ? "true" : undefined}
+          onclick={() => onseek(bar.index)}
+          aria-label="Play from bar {bar.index + 1}, {prettyName(bar.chord)}">
           <span class="chord-head">
             <span class="chord-name">{prettyName(bar.chord)}</span>
-            {#if isNow}<span class="fw-tag fw-tag--accent">Now</span>{:else if isNext}<span class="fw-tag">Next</span>{/if}
           </span>
           <span class="chord-diagram">
             <ChordDiagram shape={bar.voicing.shape} label="{prettyName(bar.chord)}, {bar.voicing.label}" />
