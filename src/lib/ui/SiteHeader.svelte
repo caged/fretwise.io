@@ -5,6 +5,7 @@
   const links = [
     { label: "Scales", href: "/", match: (path) => path === "/" },
     { label: "Chords", href: "/chords", match: (path) => path.startsWith("/chords") },
+    { label: "Practice", href: "/practice/progressions", match: (path) => path.startsWith("/practice") },
   ];
 </script>
 

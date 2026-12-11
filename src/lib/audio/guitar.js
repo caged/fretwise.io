@@ -148,8 +148,15 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
    *   `performance.now()` time the note will sound
    * @param {boolean} [options.ring=false] - Let every picked note ring on, as
    *   in an arpeggiated chord, instead of damping it two notes later
+   * @param {number} [options.when] - AudioContext time to start at (see
+   *   `time()`), for callers that schedule ahead; defaults to right away
+   * @param {"all"|"strings"} [options.damp="all"] - What the new gesture
+   *   stops: everything ringing, or only notes on the strings it plays
+   *   (given by `strings`), so other strings ring on as in a real arpeggio
+   * @param {Array<number|string>} [options.strings] - The string each note is
+   *   on, parallel to `midi`, for `damp: "strings"`
    */
-  function play(midi, { gap = 0, onNote, ring = false } = {}) {
+  function play(midi, { gap = 0, onNote, ring = false, when, damp: dampMode = "all", strings } = {}) {
     setup();
     if (ctx.state === "suspended") ctx.resume();
 
@@ -158,11 +165,20 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
     const buffers = plan.map((note) => bufferFor(note.midi));
 
     const now = ctx.currentTime;
-    voices.forEach((voice) => damp(voice, now, 0.05));
-    voices = new Set();
+    const start = Math.max(when ?? now + 0.03, now);
+    const perfStart = performance.now() + (start - now) * 1000;
 
-    const start = now + 0.03;
-    const perfStart = performance.now() + 30;
+    if (dampMode === "strings") {
+      const hit = new Set(plan.map((note) => strings?.[note.index]));
+      voices.forEach((voice) => {
+        if (!hit.has(voice.string)) return;
+        damp(voice, start, 0.03);
+        voices.delete(voice);
+      });
+    } else {
+      voices.forEach((voice) => damp(voice, start, 0.05));
+      voices = new Set();
+    }
     // Keep a strum from getting louder with every string added.
     const strumGain = gap < STRUM_MAX_GAP ? 1 / Math.sqrt(Math.max(1, plan.length / 2)) : 0.9;
 
@@ -180,7 +196,7 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
         source.connect(gain).connect(input);
       }
 
-      const voice = { source, gain };
+      const voice = { source, gain, string: strings?.[note.index] };
       voices.add(voice);
       source.onended = () => voices.delete(voice);
       source.start(start + note.at);
@@ -188,6 +204,49 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
 
       onNote?.({ midi: note.midi, index: note.index, at: perfStart + note.at * 1000 });
     });
+  }
+
+  /**
+   * A metronome click: a short, bright blip that skips the room reverb.
+   *
+   * @param {Object} [options]
+   * @param {number} [options.when] - AudioContext time, as for `play`
+   * @param {boolean} [options.accent=false] - Higher and louder, for beat one
+   */
+  function click({ when, accent = false } = {}) {
+    setup();
+    if (ctx.state === "suspended") ctx.resume();
+    const at = Math.max(when ?? ctx.currentTime, ctx.currentTime);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.value = accent ? 1760 : 1320;
+    gain.gain.setValueAtTime(0.0001, at);
+    gain.gain.exponentialRampToValueAtTime(accent ? 0.9 : 0.55, at + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
+    osc.connect(gain).connect(master);
+    osc.start(at);
+    osc.stop(at + 0.08);
+  }
+
+  /**
+   * Renders notes now so a later `play` of them doesn't have to. Rendering
+   * takes a few milliseconds a note; a scheduler can do it a bar early.
+   *
+   * @param {number[]} midi
+   */
+  function prepare(midi) {
+    setup();
+    midi.forEach((m) => {
+      if (Number.isFinite(m) && !cache.has(m)) bufferFor(m);
+    });
+  }
+
+  /** The audio clock, in seconds. Starts the audio context if it isn't yet. */
+  function time() {
+    setup();
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx.currentTime;
   }
 
   /** Stops everything that is ringing. */
@@ -202,5 +261,5 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
     if (master) master.gain.setTargetAtTime(value, ctx.currentTime, 0.02);
   }
 
-  return { play, stop, volume: setVolume };
+  return { play, stop, click, time, prepare, volume: setVolume };
 }
