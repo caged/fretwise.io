@@ -224,7 +224,6 @@
 <PracticeNav />
 
 <section class="hero">
-  <p class="eyebrow">Practice</p>
   <h1 class="fw-display">Triad shapes</h1>
   <p class="fw-lead">
     Twelve shapes cover every triad: three inversions on each of four string sets. Learn one, then move it around the
@@ -461,14 +460,6 @@
     max-width: 720px;
   }
 
-  .eyebrow {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 600;
-    color: var(--accent-ink);
-  }
 
   h2 {
     margin: 0;
