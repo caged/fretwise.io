@@ -80,13 +80,22 @@ export function createTransport({
     // Halfway through a bar, get the next one ready.
     if (slot === SLOTS / 2) prepareBar(loop && cursor.bar === bars.length - 1 ? 0 : cursor.bar + 1);
     if (clickOn && slot % 2 === 0) audio.click({ when, accent: slot === 0 });
+    // A new chord stops everything the last one left ringing; within a chord
+    // each stroke or pick only stops the strings it plays again.
+    const previous = bars[cursor.bar - 1] ?? (loop ? bars.at(-1) : null);
+    const newChord = slot === bar.events[0]?.slot && previous?.voicing !== bar.voicing;
     for (const event of bar.events) {
       if (event.slot !== slot) continue;
       const gap = event.kind === "strum" ? STRUM_GAP : 0;
       audio.play(
         event.notes.map((n) => n.midi),
         gap,
-        { when, damp: "strings", strings: event.notes.map((n) => n.string), ring: true },
+        {
+          when,
+          damp: newChord ? "all" : "strings",
+          strings: event.notes.map((n) => n.string),
+          ring: true,
+        },
       );
       event.notes.forEach((note, i) => {
         onNote({

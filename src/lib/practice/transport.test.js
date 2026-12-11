@@ -64,7 +64,8 @@ describe("createTransport", () => {
     run(transport, audio, 2.05);
     // D · DU · UDU is six strokes; then bar two starts
     expect(audio.plays.slice(0, 6).map((p) => +(p.when - audio.plays[0].when).toFixed(3))).toEqual([0, 0.5, 0.75, 1.25, 1.5, 1.75]);
-    expect(audio.plays[0]).toMatchObject({ damp: "strings", gap: 12 });
+    expect(audio.plays[0]).toMatchObject({ gap: 12 });
+    expect(audio.plays[1]).toMatchObject({ damp: "strings" });
     expect(audio.plays[0].strings).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
@@ -75,6 +76,15 @@ describe("createTransport", () => {
     expect(audio.prepared[1]).toEqual(expect.arrayContaining(bars[1].voicing.notes.map((n) => n.midi)));
     run(transport, audio, 1.1);
     expect(audio.prepared).toHaveLength(3);
+  });
+
+  it("stops the last chord ringing when the chord changes", () => {
+    transport.setCountIn(false);
+    transport.play();
+    run(transport, audio, 2.05);
+    const firstOfBar = audio.plays.filter((p) => p.damp === "all");
+    expect(firstOfBar).toHaveLength(2); // G on bar 1, D on bar 2
+    expect(audio.plays.filter((p) => p.damp === "strings")).toHaveLength(5);
   });
 
   it("tells the chord diagram which dot each note is", () => {
