@@ -231,13 +231,12 @@
   </p>
 </section>
 
-<section class="pick" aria-labelledby="drill-title">
-  <h2 id="drill-title">Drill</h2>
+<section class="pick" aria-labelledby="exercise-title">
+  <h2 id="exercise-title">Exercise</h2>
   <div class="drills">
-    {#each DRILLS as option, i (option.id)}
+    {#each DRILLS as option (option.id)}
       <button type="button" class="fw-option" aria-pressed={drillId === option.id} onclick={() => (drillId = option.id)}>
         <span class="option-head">
-          <span class="option-number">{i + 1}</span>
           <span class="option-title">{option.title}</span>
         </span>
         <span class="fw-tag">{option.tag}</span>
@@ -459,7 +458,6 @@
     max-width: 720px;
   }
 
-
   h2 {
     margin: 0;
     font-family: var(--font-display);
@@ -497,28 +495,6 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-  }
-
-  .option-number {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    flex: none;
-    border-radius: 50%;
-    border: 1.5px solid var(--line-control);
-    box-sizing: border-box;
-    font-family: var(--font-display);
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink-body);
-  }
-
-  .fw-option[aria-pressed="true"] .option-number {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
   }
 
   .option-title {
