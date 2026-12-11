@@ -53,13 +53,16 @@
     return `frets ${Math.min(...frets)}–${Math.max(...frets)}`;
   });
 
-  const currentBar = $derived(position && !position.countIn ? built.bars[position.bar] : null);
+  // `?? null`: right after switching to a shorter exercise the playhead can
+  // still point past its last bar until the loop restarts.
+  const currentBar = $derived(position && !position.countIn ? (built.bars[position.bar] ?? null) : null);
   const beat = $derived(position ? Math.floor(position.beat) : -1);
   const pendingTempo = $derived(playing && position && position.bpm !== bpm);
   const status = $derived.by(() => {
     if (!playing) return `${built.bars.length} bars, on repeat`;
     if (!position) return "Starting…";
     if (position.countIn) return `Count-in, beat ${beat + 1}`;
+    if (!currentBar) return "Starting…";
     return `${DIVISIONS[currentBar.div].title} · ${prettyName(currentBar.chord)}`;
   });
 
@@ -156,6 +159,7 @@
   // A new exercise, key or technique starts over from the count-in.
   $effect(() => {
     const bars = built.bars;
+    position = null;
     loop?.setBars(bars);
   });
 

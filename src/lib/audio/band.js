@@ -19,10 +19,14 @@ export function createBand({ ctx, master, room }, { volume = 0.3 } = {}) {
   const bus = ctx.createGain();
   bus.gain.value = volume;
   bus.connect(master);
-  // The pad sits a little back, in the guitar's room.
+  // The pad sits a little back, in the guitar's room. The room send follows
+  // the band's volume too, so turning the band down turns all of it down.
+  const ROOM_SEND = 2;
   const padBus = ctx.createGain();
   padBus.gain.value = 0.35;
-  padBus.connect(room);
+  const roomSend = ctx.createGain();
+  roomSend.gain.value = volume * ROOM_SEND;
+  padBus.connect(roomSend).connect(room);
   padBus.connect(bus);
 
   const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
@@ -173,6 +177,7 @@ export function createBand({ ctx, master, room }, { volume = 0.3 } = {}) {
 
   function setVolume(value) {
     bus.gain.setTargetAtTime(value, ctx.currentTime, 0.02);
+    roomSend.gain.setTargetAtTime(value * ROOM_SEND, ctx.currentTime, 0.02);
   }
 
   return { play, stop, volume: setVolume };
