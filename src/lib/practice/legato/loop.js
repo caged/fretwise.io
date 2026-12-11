@@ -1,0 +1,187 @@
+/**
+ * Plays a legato exercise on repeat, with the backing band and an optional
+ * click, scheduled a little ahead on the audio clock (a Web Audio
+ * look-ahead scheduler, like practice/transport.js, but timed in beats so a
+ * bar can hold eighths, triplets, sixteenths or sextuplets).
+ *
+ * A tempo change waits for the next bar line, so the bar that's playing
+ * never stretches halfway through.
+ *
+ * The loop only knows an `audio` object with `time()`, `play()`, `click()`,
+ * `stop()` and optionally `prepare()` and `band()`, so tests can drive it
+ * with a fake clock.
+ */
+import { BEATS, backingBar } from "./exercises.js";
+
+const LOOKAHEAD = 0.12;
+const INTERVAL = 25;
+const LEAD_IN = 0.08;
+
+/** How loud and how dark each way of sounding a note is. */
+export const SOUND = {
+  pick: { level: 1 },
+  finger: { level: 0.85, tone: 3800 },
+  hammer: { level: 0.62, tone: 2600 },
+  pull: { level: 0.66, tone: 2900 },
+};
+
+/** Every event of a bar, sorted by beat: notes, clicks and the band. */
+export function barEvents(bar, { click = false, backing = true } = {}) {
+  const events = bar.notes.map((note) => ({ beat: note.beat, kind: "note", note }));
+  if (click) for (let b = 0; b < BEATS; b++) events.push({ beat: b, kind: "click", accent: b === 0 });
+  if (backing) backingBar(bar.chord).forEach((event) => events.push({ beat: event.beat, kind: "band", event }));
+  return events.sort((a, b) => a.beat - b.beat);
+}
+
+const COUNT_IN = Array.from({ length: BEATS }, (_, b) => ({ beat: b, kind: "click", accent: b === 0 }));
+
+/**
+ * @param {Object} options
+ * @param {Object} options.audio - The app's player (lib/player.js)
+ * @param {(event: { midi: number, at: number, note: Object }) => void} [options.onNote]
+ * @param {() => number} [options.perfNow]
+ * @param {(fn: () => void, ms: number) => any} [options.setTimer]
+ * @param {(id: any) => void} [options.clearTimer]
+ */
+export function createLoop({
+  audio,
+  onNote = () => {},
+  perfNow = () => performance.now(),
+  setTimer = (fn, ms) => setInterval(fn, ms),
+  clearTimer = (id) => clearInterval(id),
+}) {
+  let bars = [];
+  let bpm = 60;
+  let clickOn = false;
+  let backingOn = true;
+  let countIn = true;
+
+  let timer = null;
+  let playing = false;
+  /** The bar being scheduled: -1 for the count-in. */
+  let barIndex = 0;
+  let barStart = 0;
+  let barBpm = 60;
+  let events = [];
+  let next = 0;
+  /** Bar starts already scheduled, for the playhead: { when, bar, bpm }. */
+  let starts = [];
+
+  let bandRef = null;
+  const band = () => (backingOn && audio.band ? (bandRef ??= audio.band()) : null);
+
+  function prepare(index) {
+    const bar = bars[index];
+    if (bar && audio.prepare) audio.prepare([...new Set(bar.notes.map((n) => n.midi))]);
+  }
+
+  function enterBar(index, when) {
+    barIndex = index;
+    barStart = when;
+    barBpm = bpm;
+    next = 0;
+    events = index < 0 ? COUNT_IN : barEvents(bars[index], { click: clickOn, backing: backingOn });
+    starts.push({ when, bar: index, bpm: barBpm });
+    prepare(index < 0 ? 0 : (index + 1) % bars.length);
+  }
+
+  function schedule(event, when) {
+    const beatSeconds = 60 / barBpm;
+    if (event.kind === "click") {
+      audio.click({ when, accent: event.accent });
+    } else if (event.kind === "band") {
+      band()?.play(event.event, when, beatSeconds);
+    } else {
+      const { note } = event;
+      const sound = SOUND[note.how] ?? SOUND.pick;
+      audio.play([note.midi], 0, { when, damp: "all", strings: [note.string], level: sound.level, tone: sound.tone });
+      onNote({ midi: note.midi, note, at: perfNow() + (when - audio.time()) * 1000 });
+    }
+  }
+
+  function tick() {
+    if (!playing) return;
+    const horizon = audio.time() + LOOKAHEAD;
+    for (;;) {
+      const beatSeconds = 60 / barBpm;
+      if (next >= events.length) {
+        const end = barStart + BEATS * beatSeconds;
+        if (end >= horizon) break;
+        enterBar((barIndex + 1) % bars.length, end);
+        continue;
+      }
+      const when = barStart + events[next].beat * beatSeconds;
+      if (when >= horizon) break;
+      schedule(events[next], when);
+      next++;
+    }
+    const now = audio.time();
+    const current = starts.findLastIndex((s) => s.when <= now);
+    if (current > 0) starts = starts.slice(current);
+  }
+
+  function halt() {
+    playing = false;
+    if (timer !== null) clearTimer(timer);
+    timer = null;
+    audio.stop();
+    bandRef?.stop();
+  }
+
+  function play() {
+    halt();
+    if (!bars.length) return;
+    starts = [];
+    prepare(0);
+    enterBar(countIn ? -1 : 0, audio.time() + LEAD_IN);
+    playing = true;
+    tick();
+    timer = setTimer(tick, INTERVAL);
+  }
+
+  function stop() {
+    halt();
+    starts = [];
+  }
+
+  /**
+   * Where the music is: the bar, the beat within it (fractional) and
+   * whether it is the count-in. Null before the first beat sounds.
+   */
+  function position() {
+    if (!playing) return null;
+    const now = audio.time();
+    const start = starts.findLast((s) => s.when <= now);
+    if (!start) return null;
+    const beat = Math.min(BEATS - 1e-6, ((now - start.when) * start.bpm) / 60);
+    return { bar: Math.max(0, start.bar), beat, countIn: start.bar < 0, bpm: start.bpm };
+  }
+
+  return {
+    play,
+    stop,
+    tick,
+    position,
+    get playing() {
+      return playing;
+    },
+    setBars(value) {
+      const restart = playing;
+      bars = value;
+      if (restart) play();
+    },
+    setTempo(value) {
+      bpm = value;
+    },
+    setClick(value) {
+      clickOn = value;
+    },
+    setBacking(value) {
+      if (backingOn && !value) bandRef?.stop();
+      backingOn = value;
+    },
+    setCountIn(value) {
+      countIn = value;
+    },
+  };
+}

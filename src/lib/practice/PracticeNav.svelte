@@ -1,0 +1,48 @@
+<script>
+  /** Switches between the practice pages, as a Clean Slate segmented row of links. */
+  import { page } from "$app/state";
+
+  const pages = [
+    { href: "/practice/progressions", label: "Chord progressions" },
+    { href: "/practice/legato", label: "Legato" },
+  ];
+</script>
+
+<nav class="cs-seg practice-nav" aria-label="Practice">
+  {#each pages as item (item.href)}
+    <a href={item.href} aria-current={page.url.pathname.startsWith(item.href) ? "page" : undefined}>{item.label}</a>
+  {/each}
+</nav>
+
+<style>
+  .practice-nav {
+    margin-top: var(--space-8);
+  }
+
+  .practice-nav a {
+    display: inline-flex;
+    align-items: center;
+    height: 38px;
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-pill);
+    color: var(--ink-muted);
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .practice-nav a:hover {
+    color: var(--ink);
+  }
+
+  .practice-nav a[aria-current="page"] {
+    background: var(--surface-inverse);
+    color: var(--on-inverse);
+  }
+
+  .practice-nav a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+</style>

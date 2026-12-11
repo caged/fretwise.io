@@ -155,8 +155,15 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
    *   (given by `strings`), so other strings ring on as in a real arpeggio
    * @param {Array<number|string>} [options.strings] - The string each note is
    *   on, parallel to `midi`, for `damp: "strings"`
+   * @param {number} [options.level=1] - Loudness multiplier, e.g. lower for
+   *   a hammer-on or pull-off than for a picked note
+   * @param {number} [options.tone] - Low-pass cutoff in Hz, for a note
+   *   sounded without the pick's bright attack (a slur, a fingertip)
    */
-  function play(midi, { gap = 0, onNote, ring = false, when, damp: dampMode = "all", strings } = {}) {
+  function play(
+    midi,
+    { gap = 0, onNote, ring = false, when, damp: dampMode = "all", strings, level: noteLevel = 1, tone } = {},
+  ) {
     setup();
     if (ctx.state === "suspended") ctx.resume();
 
@@ -186,14 +193,22 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
       const source = ctx.createBufferSource();
       source.buffer = buffers[i];
       const gain = ctx.createGain();
-      gain.gain.value = note.velocity * strumGain;
+      gain.gain.value = note.velocity * strumGain * noteLevel;
+      let head = source;
+      if (tone) {
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = tone;
+        filter.Q.value = 0.5;
+        head = source.connect(filter);
+      }
       // Spread strings across the stereo field a little, low left, high right.
       const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
       if (pan) {
         pan.pan.value = Math.max(-0.35, Math.min(0.35, (note.midi - 60) / 50));
-        source.connect(gain).connect(pan).connect(input);
+        head.connect(gain).connect(pan).connect(input);
       } else {
-        source.connect(gain).connect(input);
+        head.connect(gain).connect(input);
       }
 
       const voice = { source, gain, string: strings?.[note.index] };
@@ -261,5 +276,15 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
     if (master) master.gain.setTargetAtTime(value, ctx.currentTime, 0.02);
   }
 
-  return { play, stop, click, time, prepare, volume: setVolume };
+  /**
+   * The audio context and the guitar's output, for other instruments that
+   * play in time with it (the Practice backing band): `master` goes straight
+   * out, `room` goes through the room reverb first.
+   */
+  function output() {
+    setup();
+    return { ctx, master, room: input };
+  }
+
+  return { play, stop, click, time, prepare, output, volume: setVolume };
 }

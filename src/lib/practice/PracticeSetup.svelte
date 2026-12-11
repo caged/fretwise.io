@@ -268,7 +268,7 @@
 
 <style>
   .hero {
-    padding-top: var(--space-16);
+    padding-top: var(--space-12);
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
