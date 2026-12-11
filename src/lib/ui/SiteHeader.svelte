@@ -5,6 +5,7 @@
   const links = [
     { label: "Scales", href: "/", match: (path) => path === "/" },
     { label: "Chords", href: "/chords", match: (path) => path.startsWith("/chords") },
+    { label: "Circle", href: "/circle", match: (path) => path.startsWith("/circle") },
     { label: "Practice", href: "/practice/progressions", match: (path) => path.startsWith("/practice") },
   ];
 </script>
@@ -34,6 +35,21 @@
 
   .site-header :global(.cs-nav) {
     padding: 0;
+  }
+
+  /* Four links and the logo don't fit on one line on a phone: let the links wrap under the logo. */
+  @media (max-width: 520px) {
+    .site-header :global(.cs-nav) {
+      flex-wrap: wrap;
+      height: auto;
+      gap: var(--space-3) var(--space-8);
+      padding: var(--space-3) 0;
+    }
+
+    .site-header :global(.cs-nav__links) {
+      flex-basis: 100%;
+      gap: var(--space-6);
+    }
   }
 
   .site-header :global(.cs-nav__links a[aria-current="page"]) {
