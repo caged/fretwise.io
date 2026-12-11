@@ -206,7 +206,6 @@
 <PracticeNav />
 
 <section class="hero">
-  <p class="eyebrow">Practice</p>
   <h1 class="fw-display">Legato</h1>
   <p class="fw-lead">
     Hammer-ons and pull-offs over a backing band. Start slow, loop it until it's smooth, then step up 10 BPM.
@@ -367,14 +366,6 @@
     max-width: 720px;
   }
 
-  .eyebrow {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 600;
-    color: var(--accent-ink);
-  }
 
   h2 {
     margin: 0;
