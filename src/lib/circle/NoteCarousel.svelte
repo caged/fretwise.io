@@ -6,6 +6,7 @@
    * side and come back in on the other, so it's clear the notes are the same
    * and only the starting point moved.
    */
+  import { untrack } from "svelte";
   import { prettyName } from "$lib/theory.js";
   import { carouselSlot } from "$lib/circle.js";
 
@@ -27,7 +28,8 @@
   /** @type {HTMLElement[]} */
   const chips = [];
   let row = $state();
-  let lastMode = mode;
+  // the mode we last animated from; the effect below tracks `mode` itself
+  let lastMode = untrack(() => mode);
 
   // The two notes that wrap (the 6th and 7th of the major scale) never slide
   // with `left`; they are moved instantly and animated round the end instead.
