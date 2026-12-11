@@ -279,7 +279,7 @@
     <Segmented options={soundOptions} bind:value={sound} label="How each chord sounds" />
   </div>
   <p class="fw-muted settings-note">
-    {summary} One shape a bar, on repeat.
+    {summary}
     {#if usedInversion !== inversion}
       {INVERSIONS.find((i) => i.id === inversion).title} {QUALITIES.find((q) => q.id === quality).title.toLowerCase()} is too wide
       a stretch on these strings, so this uses {INVERSIONS.find((i) => i.id === usedInversion).title.toLowerCase()}.
