@@ -376,7 +376,6 @@
   <section class="sequence" aria-labelledby="sequence-title">
     <div class="section-head">
       <h2 id="sequence-title">{drill.title}</h2>
-      <span class="fw-muted">{bars.length} bars · loops back to bar 1</span>
     </div>
     <ol class="bars">
       {#each bars as bar (bar.index)}

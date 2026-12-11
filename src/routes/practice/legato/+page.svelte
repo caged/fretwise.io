@@ -311,7 +311,7 @@
   <section class="tab" aria-labelledby="tab-title" bind:this={tabEl}>
     <div class="tab-head">
       <h2 id="tab-title">{exercise.title} in {keyName}</h2>
-      <span class="fw-muted">{TECHNIQUES.find((t) => t.id === technique).title} · loops back to bar 1</span>
+      <span class="fw-muted">{TECHNIQUES.find((t) => t.id === technique).title}</span>
     </div>
     {#each lines as line, i (i)}
       <div class="line" data-line={i}>
