@@ -3,6 +3,7 @@
   import Button from "./Button.svelte";
   import ChordDiagram from "./ChordDiagram.svelte";
   import { prettyName } from "../theory.js";
+  import { pressHold } from "../pressHold.js";
 
   /**
    * A FeatureCard holding one chord shape. The media well has a header row,
@@ -29,8 +30,14 @@
   const heading = $derived(title ?? pretty);
   const label = $derived(diagramLabel ?? `${pretty} chord diagram`);
 
-  function play() {
+  // Tap the play icon to strum; hold it to arpeggiate, low string first,
+  // with every note left ringing.
+  function strum() {
     if (shape?.midi) player.play(shape.midi, 15, { source: shape });
+  }
+
+  function arpeggiate() {
+    if (shape?.midi) player.play(shape.midi, 170, { source: shape, ring: true });
   }
 </script>
 
@@ -47,7 +54,13 @@
     <div class="card-head">
       <h3 class="cs-card__title head-title">{heading}</h3>
       {#if shape?.midi}
-        <button type="button" class="play" aria-label="Play {label}" title="Play" onclick={play}>
+        <button
+          type="button"
+          class="play"
+          aria-label="Play {label}"
+          aria-description="Hold to play the notes one at a time"
+          title="Tap to strum, hold to arpeggiate"
+          use:pressHold={{ onTap: strum, onHold: arpeggiate }}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4.4v7.2L12 8z" /></svg>
         </button>
       {/if}
@@ -138,6 +151,23 @@
   .play:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+
+  .play {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* While a press is deciding between tap and hold, a ring fills in so a
+     hold has something to show for it. */
+  .play:global(.is-pressing) {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 2px var(--accent);
+    transition:
+      box-shadow 0.35s linear,
+      border-color 0.1s;
   }
 
   .play:active {

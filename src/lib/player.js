@@ -5,7 +5,8 @@ import { createGuitar } from "./audio/guitar.js";
  * guitar, so any MIDI note plays, whatever the tuning.
  *
  * `player.play(midi, delay)` keeps its old shape: a short delay (15 ms) is a
- * strum, a long one (280 ms) picks the notes one at a time.
+ * strum, a long one (280 ms) picks the notes one at a time. Pass
+ * `{ ring: true }` to let picked notes sustain, as in an arpeggiated chord.
  *
  * `player.onNote(fn)` subscribes to note-ons. `fn` gets
  * `{ midi, index, source, at }` once per note when it is scheduled, where
@@ -26,9 +27,10 @@ export default function player() {
     return () => listeners.delete(fn);
   };
 
-  player.play = async function (midi, delay = 0, { source } = {}) {
+  player.play = async function (midi, delay = 0, { source, ring = false } = {}) {
     guitar.play(midi, {
       gap: delay,
+      ring,
       onNote: (note) => listeners.forEach((fn) => fn({ ...note, source })),
     });
   };
