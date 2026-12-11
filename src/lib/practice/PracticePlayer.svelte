@@ -140,7 +140,8 @@
     const first = l.bars[0].index + 1;
     const last = l.bars.at(-1).index + 1;
     const pass = l.stage === "mixed" ? "" : `Pass ${l.stagePass + 1} of ${l.stagePasses} · `;
-    return `${pass}bars ${first}–${last}`;
+    const set = l.bars[0].voicing.set && settings.style === "triads" ? `${l.bars[0].voicing.set.toLowerCase()} · ` : "";
+    return `${pass}${set}bars ${first}–${last}`;
   };
 </script>
 
@@ -241,7 +242,7 @@
             <ChordDiagram shape={bar.voicing.shape} label="{prettyName(bar.chord)}, {bar.voicing.label}" />
           </span>
           <span class="fw-muted">
-            Bar {bar.index + 1}{#if settings.style !== "open" || bar.voicing.label !== "Open"} · {bar.voicing.label}{/if}
+            Bar {bar.index + 1}{#if settings.style !== "open" || bar.voicing.label !== "Open"} · {bar.voicing.label}{/if}{#if bar.voicing.set}, {bar.voicing.set.toLowerCase()}{/if}
           </span>
         </button>
       {/each}

@@ -47,8 +47,13 @@
   const local = $derived(playhead ? bars.findIndex((b) => b.index === playhead.bar) : -1);
   const playX = $derived(local >= 0 ? slotX(local, 0) + playhead.slots * SLOT_W : null);
 
-  const techniqueLabel = (bar) =>
-    `${bar.technique === "strum" ? "strum" : "arp"} · ${bar.voicing.label.replace(/^Triad, /, "").toLowerCase()}`;
+  const techniqueLabel = (bar) => {
+    const how = bar.technique === "strum" ? "strum" : "arp";
+    const shape = bar.voicing.set
+      ? `${bar.voicing.label.replace(/^Triad, /, "")}, ${bar.voicing.set}`
+      : bar.voicing.label;
+    return `${how} · ${shape.toLowerCase()}`;
+  };
 </script>
 
 <div class="tab-scroll">

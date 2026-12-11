@@ -16,7 +16,7 @@ export const TUNING = ["E2", "A2", "D3", "G3", "B3", "E4"];
 const OPEN_MIDI = TUNING.map((n) => Note.midi(n));
 
 export const VOICING_STYLES = [
-  { id: "triads", title: "Triads", blurb: "Three strings, close to one spot on the neck." },
+  { id: "triads", title: "Triads", blurb: "Three strings, moving to the next string set each pass." },
   { id: "inversions", title: "Inversions", blurb: "Root, 1st and 2nd inversion, one per pass." },
   { id: "open", title: "Open", blurb: "First position, with open strings ringing." },
   { id: "barre", title: "Barre", blurb: "E and A shapes you can move anywhere." },
@@ -29,8 +29,12 @@ export const STYLE_TITLES = { triads: "Triads", inversions: "Inversions", open: 
 const MIX_ORDER = ["open", "barre", "triads"];
 const INVERSION_ORDER = ["root", "first", "second"];
 const INVERSION_LABELS = { root: "root position", first: "1st inversion", second: "2nd inversion" };
-/** Triads are drilled on the top three strings, where they are most used. */
-const TRIAD_SET = "Strings 3–1";
+/**
+ * String sets triads move through, a pass on each, from the top three
+ * strings down, so every set gets its turn. Inversions stay on the top set.
+ */
+export const TRIAD_SETS = ["Strings 3–1", "Strings 4–2", "Strings 5–3", "Strings 6–4"];
+const TOP_SET = TRIAD_SETS[0];
 /** Where a run of triads or barre chords starts when nothing came before. */
 const TRIAD_HOME = 5;
 const BARRE_HOME = 3;
@@ -124,36 +128,46 @@ export function baseTriad(name) {
   return chord.tonic + quality;
 }
 
-function triadShapes(name) {
+function triadShapes(name, set) {
   return triadInversions(baseTriad(name), TUNING).flatMap((group) =>
-    group.shapes.filter((s) => s.set === TRIAD_SET).map((s) => ({ inversion: group.id, shape: s.shape })),
+    group.shapes.filter((s) => s.set === set).map((s) => ({ inversion: group.id, shape: s.shape })),
   );
 }
 
-function triadVoicing(name, pick, style) {
+function triadVoicing(name, pick, style, set) {
   const label = `Triad, ${INVERSION_LABELS[pick.inversion]}`;
-  return voicing(name, style, pick.shape, label);
+  return { ...voicing(name, style, pick.shape, label), set };
 }
 
 /**
- * The inversion of a chord's triad on the top three strings that moves the
- * least from `near` (the previous voicing's notes), which is how triads are
- * practised: each change is a small step on the neck.
+ * The inversion of a chord's triad on a string set (the top three strings
+ * unless given) that moves the least from `near` (the previous voicing's
+ * notes), which is how triads are practised: each change is a small step on
+ * the neck.
  */
-export function nearestTriad(name, near = null) {
-  const shapes = triadShapes(name);
+export function nearestTriad(name, near = null, set = TOP_SET) {
+  const shapes = triadShapes(name, set);
   if (!shapes.length) return openVoicing(name);
   const target = near ? centre(near) : TRIAD_HOME;
   const best = shapes.reduce((a, b) =>
     Math.abs(centre(shapeNotes(b.shape)) - target) < Math.abs(centre(shapeNotes(a.shape)) - target) ? b : a,
   );
-  return triadVoicing(name, best, "triads");
+  return triadVoicing(name, best, "triads", set);
 }
 
-/** One given inversion of the chord's triad on the top three strings. */
-export function triadInversion(name, inversion) {
-  const pick = triadShapes(name).find((s) => s.inversion === inversion);
-  return pick ? triadVoicing(name, pick, "inversions") : openVoicing(name);
+/** One given inversion of the chord's triad on a string set. */
+export function triadInversion(name, inversion, set = TOP_SET) {
+  const pick = triadShapes(name, set).find((s) => s.inversion === inversion);
+  return pick ? triadVoicing(name, pick, "inversions", set) : openVoicing(name);
+}
+
+/**
+ * The string set triads use on a pass. With "triads" each pass moves down a
+ * set; with "mix" only every third pass is triads, and each of those moves on.
+ */
+export function triadSetForPass(style, pass) {
+  const turn = style === "mix" ? Math.floor(pass / MIX_ORDER.length) : pass;
+  return TRIAD_SETS[turn % TRIAD_SETS.length];
 }
 
 /** The concrete style a pass uses: "mix" cycles through open, barre and triads. */
@@ -179,7 +193,7 @@ export function voicePass(bars, style, pass) {
       if (concrete === "open") v = openVoicing(name);
       else if (concrete === "barre") v = barreVoicing(name, previous ? lowest(previous.notes) : null);
       else if (concrete === "inversions") v = triadInversion(name, INVERSION_ORDER[pass % 3]);
-      else v = nearestTriad(name, previous?.notes);
+      else v = nearestTriad(name, previous?.notes, triadSetForPass(style, pass));
       chosen.set(name, v);
     }
     previous = chosen.get(name);

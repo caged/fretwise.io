@@ -17,6 +17,7 @@
     barreVoicing,
     nearestTriad,
     triadInversion,
+    TRIAD_SETS,
   } from "./voicings.js";
   import {
     STAGES,
@@ -51,7 +52,7 @@
   /** The key's home chord, to show each voicing style on. */
   const tonicChord = $derived(key.tonic + (preset.mode === "minor" ? "m" : preset.mode === "blues" ? "7" : ""));
   const stylePreviews = $derived({
-    triads: [nearestTriad(tonicChord)],
+    triads: TRIAD_SETS.map((set) => nearestTriad(tonicChord, null, set)),
     inversions: ["root", "first", "second"].map((inv) => triadInversion(tonicChord, inv)),
     open: [openVoicing(tonicChord)],
     barre: [barreVoicing(tonicChord)],
