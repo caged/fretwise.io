@@ -7,7 +7,8 @@
   import frets from "../frets";
   import { getChordVariations } from "$frets/chordFingerings.js";
   import { cagedPositionMapping } from "$frets/system/patterns.js";
-  import FretBoard from "$lib/FretBoard.svelte";
+  import { oneBox } from "$frets/utils.js";
+  import FretBoard, { cellKey } from "$lib/FretBoard.svelte";
   import Button from "$lib/ui/Button.svelte";
   import ChordCard from "$lib/ui/ChordCard.svelte";
   import NoteDots from "$lib/ui/NoteDots.svelte";
@@ -97,6 +98,19 @@
     };
   });
 
+  // The picked position's notes in playing order: low string first, and up
+  // the neck along each string. The board can show a position twice, an
+  // octave apart; play just one box of it.
+  const positionNotes = $derived(
+    boardData === fretData
+      ? []
+      : oneBox(
+          [...boardData.strings]
+            .reverse()
+            .flatMap((notes) => notes.filter((note) => note.inPosition && note.note.midi != null)),
+        ),
+  );
+
   const triads = $derived(diminishedLast(scaleTriads(scaleObj)));
   const title = $derived(`${prettyName(key)} ${scale}`);
 
@@ -110,6 +124,15 @@
   $effect(() => {
     replaceQuery({ tuning, key, scale, system: activeSystem, position: activePosition });
   });
+
+  function playPosition() {
+    if (!positionNotes.length) return;
+    player.play(
+      positionNotes.map((note) => note.note.midi),
+      250,
+      { source: { cells: positionNotes.map(cellKey) } },
+    );
+  }
 
   function playScale() {
     const notes = Scale.get(`${key}3 ${scale}`).notes;
@@ -144,6 +167,11 @@
       <span class="fw-label" id="position-label">Position</span>
       <Segmented options={positionOptions} bind:value={position} label="{activeSystem} position" />
     </div>
+    <Button
+      variant="secondary"
+      disabled={!positionNotes.length}
+      title={positionNotes.length ? undefined : "Pick a position to play it"}
+      onclick={playPosition}>Play position</Button>
   {/if}
 </form>
 

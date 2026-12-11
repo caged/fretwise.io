@@ -1,3 +1,8 @@
+<script module>
+  /** The key a fretboard note goes by in `data-cell` and in note-on sources. */
+  export const cellKey = (note) => `${note.string}-${note.fret}`;
+</script>
+
 <script>
   import { getContext } from "svelte";
   import { onNoteOn } from "./noteEvents.js";
@@ -11,9 +16,10 @@
    * outside it (`inPosition === false`) drop back to labels too.
    *
    * Click any note to hear it. Whatever sounds anywhere on the page lights up
-   * here: a note played from the board pulses that one spot; anything else
-   * (the scale, a chord) pulses every place that exact pitch sits, or only
-   * the ones inside the chosen position when there are some.
+   * here. A play whose source lists `cells` (cellKey per note, in play order)
+   * pulses exactly those spots, as a click on the board or playing a position
+   * does; anything else (the scale, a chord) pulses every place that exact
+   * pitch sits, or only the ones inside the chosen position when there are some.
    *
    * For the keyboard the board is one tab stop (a roving tabindex): arrow
    * keys move along a string or across strings, Home and End jump to the
@@ -26,22 +32,19 @@
   const fretNumbers = $derived(Array.from({ length: fretData.count - 1 }, (_, i) => i + 1));
 
   const { player } = getContext("app");
-  const self = {}; // marks note-ons this board asked for
   let boardEl = $state();
-
-  const cellKey = (note) => `${note.string}-${note.fret}`;
 
   function play(note) {
     if (note.note.midi == null) return;
-    player.play([note.note.midi], 0, { source: { board: self, cell: cellKey(note) } });
+    player.play([note.note.midi], 0, { source: { cells: [cellKey(note)] } });
   }
 
   $effect(() =>
-    onNoteOn(({ midi, source }) => {
+    onNoteOn(({ midi, index, source }) => {
       if (!boardEl) return;
       let hits;
-      if (source?.board === self) {
-        hits = [...boardEl.querySelectorAll(`[data-cell="${source.cell}"]`)];
+      if (source?.cells) {
+        hits = [...boardEl.querySelectorAll(`[data-cell="${source.cells[index]}"]`)];
       } else {
         hits = [...boardEl.querySelectorAll(`[data-midi="${midi}"]`)];
         const inside = hits.filter((el) => !el.classList.contains("is-out"));

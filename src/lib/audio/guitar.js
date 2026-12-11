@@ -146,8 +146,10 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
    * @param {(note: { midi: number, index: number, at: number }) => void} [options.onNote]
    *   Called once per note when it is scheduled; `at` is the
    *   `performance.now()` time the note will sound
+   * @param {boolean} [options.ring=false] - Let every picked note ring on, as
+   *   in an arpeggiated chord, instead of damping it two notes later
    */
-  function play(midi, { gap = 0, onNote } = {}) {
+  function play(midi, { gap = 0, onNote, ring = false } = {}) {
     setup();
     if (ctx.state === "suspended") ctx.resume();
 
@@ -182,7 +184,7 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
       voices.add(voice);
       source.onended = () => voices.delete(voice);
       source.start(start + note.at);
-      if (note.until !== null) damp(voice, start + note.until, 0.06);
+      if (note.until !== null && !ring) damp(voice, start + note.until, 0.06);
 
       onNote?.({ midi: note.midi, index: note.index, at: perfStart + note.at * 1000 });
     });
