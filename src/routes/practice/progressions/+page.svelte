@@ -138,6 +138,9 @@
 
   function newProgression() {
     Object.assign(state, reroll(state));
+    // Hand the transport the new bars now: the effect that does it runs
+    // after this, too late for the restart below.
+    transport?.setBars(session.bars);
     seek(0);
   }
 
