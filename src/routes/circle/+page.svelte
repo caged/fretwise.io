@@ -99,8 +99,7 @@
         degrees={view.degrees} />
     </div>
     <p class="explain">
-      {prettyName(view.title)} and {prettyName(view.relative.title)} share these seven notes. Switch the home note and the
-      row turns, but the notes stay the same. On the neck below, the dots don't move; only the home note changes.
+      {prettyName(view.title)} and {prettyName(view.relative.title)} share these seven notes. On the neck below, the dots don't move; only the home note changes.
     </p>
   </div>
 </section>
