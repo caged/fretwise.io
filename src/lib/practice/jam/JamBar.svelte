@@ -3,9 +3,9 @@
    * The progression page's top bar: a new random key and progression and
    * the pickers for every setting.
    */
-  import Icon from "../Icon.svelte";
   import Picker from "./Picker.svelte";
   import VoicingGlyph from "./VoicingGlyph.svelte";
+  import Dice from "./Dice.svelte";
   import { ROOTS, prettyName } from "../../theory.js";
   import { PRESETS, GENRES, presetById, progressionChords, keyFor } from "../progressions.js";
   import { VOICING_STYLES, STYLE_TITLES } from "../voicings.js";
@@ -13,6 +13,12 @@
   import { PLAY_MODES } from "./state.js";
 
   let { state = $bindable(), onreroll } = $props();
+
+  let dice;
+  function reroll() {
+    dice?.roll();
+    onreroll();
+  }
 
   const preset = $derived(presetById(state.preset));
   const keyName = $derived(prettyName(keyFor(state.key, preset).tonic));
@@ -77,8 +83,8 @@
   </a>
 
   <div class="pickers">
-    <button type="button" class="round" aria-label="Random key and progression" title="Random key and progression" onclick={onreroll}>
-      <Icon name="dice" size={18} />
+    <button type="button" class="round" aria-label="Random key and progression" title="Random key and progression" onclick={reroll}>
+      <Dice bind:this={dice} />
     </button>
     <Picker label="Key" value={keyName} groups={keyGroups} />
     <Picker label="Progression" value={preset.title} groups={progressionGroups} columns={3} />
