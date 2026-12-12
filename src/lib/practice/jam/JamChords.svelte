@@ -1,6 +1,6 @@
 <script>
   /**
-   * The chords of the line that's playing, side by side as small square
+   * The chords of the progression pass that's playing, side by side as small square
    * blocks. The chord that's sounding is outlined and fills beat by beat;
    * clicking a block plays from its first bar.
    */
