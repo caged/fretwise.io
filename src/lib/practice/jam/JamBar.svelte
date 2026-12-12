@@ -132,7 +132,7 @@
     padding: 0;
     border-radius: 50%;
     border: 1px solid var(--line);
-    background: var(--surface);
+    background: #f1ece3;
     color: var(--ink);
     cursor: pointer;
     flex: none;
@@ -141,18 +141,6 @@
   .round:hover {
     border-color: var(--line-control);
   }
-
-
-
-
-
-
-
-
-
-
-
-
 
   .round:focus-visible,
   .home:focus-visible {
