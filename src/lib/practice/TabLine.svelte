@@ -14,7 +14,6 @@
   let {
     bars = [],
     playhead = null,
-    showTechnique = false,
     label = "Tab",
     onseek = undefined,
   } = $props();
@@ -47,13 +46,6 @@
   const local = $derived(playhead ? bars.findIndex((b) => b.index === playhead.bar) : -1);
   const playX = $derived(local >= 0 ? slotX(local, 0) + playhead.slots * SLOT_W : null);
 
-  const techniqueLabel = (bar) => {
-    const how = bar.technique === "strum" ? "strum" : "arp";
-    const shape = bar.voicing.set
-      ? `${bar.voicing.label.replace(/^Triad, /, "")}, ${bar.voicing.set}`
-      : bar.voicing.label;
-    return `${how} · ${shape.toLowerCase()}`;
-  };
 </script>
 
 <div class="tab-scroll">
@@ -77,9 +69,6 @@
     {#each bars as bar, i (bar.index)}
       {@const on = hits(bar)}
       <text class="chord" class:is-now={i === local} x={barX(i) + 14} y="24">{prettyName(bar.chord)}</text>
-      {#if showTechnique}
-        <text class="technique" x={barX(i) + 22 + prettyName(bar.chord).length * 10} y="24">{techniqueLabel(bar)}</text>
-      {/if}
       <text class="bar-number" x={barX(i) + 4} y="45">{bar.index + 1}</text>
 
       {#each bar.events as event, e (e)}
@@ -178,14 +167,9 @@
     fill: var(--accent-ink);
   }
 
-  .technique,
   .bar-number {
     fill: var(--ink-muted);
     font-family: var(--font-body);
-  }
-
-  .technique {
-    font-size: 12px;
   }
 
   .bar-number {

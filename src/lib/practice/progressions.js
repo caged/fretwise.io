@@ -5,32 +5,69 @@
  * Imports are relative (not `$lib`) because vitest does not load SvelteKit's
  * alias config.
  */
-import { Key, Note, Progression } from "tonal";
+import { Key, Note, Progression, Scale } from "tonal";
 
 /**
- * Each preset fixes the key's mode: major and minor progressions use that
- * scale's chords, blues uses dominant sevenths. `numerals` are in Tonal's
+ * Presets are grouped by genre. Each fixes the key's mode (major or minor);
+ * `scale` names the scale the key line shows when the progression leaves the
+ * plain major or natural minor scale. `numerals` are in Tonal's
  * roman-numeral spelling, relative to the key's tonic; `bars` lists which
  * numeral plays in each bar (one bar each when left out).
  */
 export const PRESETS = [
-  { id: "pop", title: "I–V–vi–IV", mode: "major", blurb: "The pop progression", numerals: ["I", "V", "VIm", "IV"] },
-  { id: "doowop", title: "I–vi–IV–V", mode: "major", blurb: "Fifties doo-wop", numerals: ["I", "VIm", "IV", "V"] },
-  { id: "jazz", title: "ii–V–I", mode: "major", blurb: "Jazz turnaround", numerals: ["IIm", "V", "I"] },
-  { id: "rock", title: "I–IV–V", mode: "major", blurb: "Three-chord rock", numerals: ["I", "IV", "V"] },
-  { id: "epic", title: "i–VI–III–VII", mode: "minor", blurb: "Minor epic", numerals: ["Im", "bVI", "bIII", "bVII"] },
+  { id: "minor-rock", genre: "rock", title: "i–♭VI–♭VII", mode: "minor", blurb: "Minor rock anthem", numerals: ["Im", "bVI", "bVII"] },
+  { id: "andalusian", genre: "rock", title: "i–♭VII–♭VI–V", mode: "minor", blurb: "Descending minor", numerals: ["Im", "bVII", "bVI", "V"] },
+  { id: "three-chord", genre: "rock", title: "I–IV–V", mode: "major", blurb: "Three-chord rock", numerals: ["I", "IV", "V"] },
   {
-    id: "blues",
-    title: "12-bar blues",
-    mode: "blues",
-    blurb: "I7–IV7–V7 over 12 bars",
-    numerals: ["I7", "IV7", "V7"],
-    // I I I I | IV IV I I | V IV I V
-    bars: [0, 0, 0, 0, 1, 1, 0, 0, 2, 1, 0, 2],
+    id: "mixolydian",
+    genre: "rock",
+    title: "I–♭VII–IV",
+    mode: "major",
+    scale: "mixolydian",
+    blurb: "Mixolydian rock",
+    numerals: ["I", "bVII", "IV"],
   },
+  { id: "minor-pop", genre: "pop", title: "i–♭VI–♭III–♭VII", mode: "minor", blurb: "Minor pop", numerals: ["Im", "bVI", "bIII", "bVII"] },
+  { id: "minor-ballad", genre: "pop", title: "i–iv–♭VII–♭III", mode: "minor", blurb: "Minor ballad", numerals: ["Im", "IVm", "bVII", "bIII"] },
+  { id: "pop", genre: "pop", title: "I–V–vi–IV", mode: "major", blurb: "The pop progression", numerals: ["I", "V", "VIm", "IV"] },
+  { id: "minor-iv", genre: "pop", title: "I–iii–IV–iv", mode: "major", blurb: "Major with a minor iv", numerals: ["I", "IIIm", "IV", "IVm"] },
+  {
+    id: "soul-vamp",
+    genre: "rnb",
+    title: "i7–iv7",
+    mode: "minor",
+    blurb: "Minor soul vamp",
+    numerals: ["Im7", "IVm7"],
+    bars: [0, 0, 1, 1],
+  },
+  {
+    id: "neo-soul",
+    genre: "rnb",
+    title: "♭VImaj7–V7–i7",
+    mode: "minor",
+    blurb: "Neo-soul turnaround",
+    numerals: ["bVImaj7", "V7", "Im7"],
+    bars: [0, 1, 2, 2],
+  },
+  {
+    id: "minor-two-five",
+    genre: "rnb",
+    title: "iiø7–V7–i7",
+    mode: "minor",
+    blurb: "Minor two-five",
+    numerals: ["IIm7b5", "V7", "Im7"],
+    bars: [0, 1, 2, 2],
+  },
+  { id: "royal-road", genre: "rnb", title: "IVmaj7–V7–iii7–vi7", mode: "major", blurb: "Royal road", numerals: ["IVmaj7", "V7", "IIIm7", "VIm7"] },
 ];
 
-export const MODE_LABELS = { major: "Major", minor: "Minor", blues: "Blues" };
+export const GENRES = [
+  { id: "rock", title: "Rock" },
+  { id: "pop", title: "Pop" },
+  { id: "rnb", title: "R&B" },
+];
+
+export const MODE_LABELS = { major: "Major", minor: "Minor" };
 
 export function presetById(id) {
   return PRESETS.find((preset) => preset.id === id) ?? PRESETS[0];
@@ -69,7 +106,7 @@ export function progressionChords(tonic, preset) {
  * One chord name per bar for a single pass of the progression.
  *
  * @example
- * progressionBars("A", presetById("blues")) // ["A7", "A7", "A7", "A7", "D7", …]
+ * progressionBars("A", presetById("soul-vamp")) // ["Am7", "Am7", "Dm7", "Dm7"]
  */
 export function progressionBars(tonic, preset) {
   const chords = progressionChords(tonic, preset);
@@ -78,17 +115,18 @@ export function progressionBars(tonic, preset) {
 
 /**
  * The key a preset puts you in, for the line under the key picker:
- * "G major · G A B C D E F♯".
+ * "G major · G A B C D E F♯", or the preset's own scale when it has one:
+ * "G mixolydian · G A B C D E F".
  *
  * @returns {{ tonic: string, name: string, scale: string[] }}
  */
 export function keyFor(tonic, preset) {
   const root = spellingTonic(tonic, preset.numerals);
+  if (preset.scale) {
+    return { tonic: root, name: `${root} ${preset.scale}`, scale: Scale.get(`${root} ${preset.scale}`).notes };
+  }
   if (preset.mode === "minor") {
     return { tonic: root, name: `${root} minor`, scale: Key.minorKey(root).natural.scale };
-  }
-  if (preset.mode === "blues") {
-    return { tonic: root, name: `${root} blues`, scale: Key.majorKey(root).scale };
   }
   return { tonic: root, name: `${root} major`, scale: Key.majorKey(root).scale };
 }

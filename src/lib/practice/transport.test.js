@@ -42,7 +42,7 @@ describe("createTransport", () => {
       setTimer: () => 1,
       clearTimer: () => {},
     });
-    bars = buildSession(defaultSettings()).bars.slice(0, 2);
+    bars = buildSession({ ...defaultSettings(), key: "G", preset: "pop" }).bars.slice(0, 2);
     transport.setBars(bars);
     transport.setTempo(120); // a beat every 0.5 s, a bar every 2 s
   });

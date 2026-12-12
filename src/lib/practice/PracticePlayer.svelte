@@ -31,11 +31,7 @@
 
   const preset = $derived(presetById(settings.preset));
   const key = $derived(keyFor(settings.key, preset));
-  const title = $derived(
-    preset.mode === "blues"
-      ? `${preset.title} in ${prettyName(key.tonic)}`
-      : `${preset.title} in ${prettyName(key.name)}`,
-  );
+  const title = $derived(`${preset.title} in ${prettyName(key.name)}`);
 
   const bars = $derived(session.bars);
   const current = $derived(bars[currentIndex] ?? bars[0]);
@@ -254,7 +250,6 @@
       <TabLine
         bars={l.bars}
         playhead={state === "now" ? (playhead ?? pausedHead) : null}
-        showTechnique={settings.style === "mix" || l.stage === "mixed"}
         label="{stageTitle(l.stage)}, {lineLabel(l)}"
         {onseek} />
     </div>
