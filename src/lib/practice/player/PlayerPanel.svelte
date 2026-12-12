@@ -68,11 +68,12 @@
   }
 
   .lead {
-    gap: var(--space-6);
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-6);
     margin-right: var(--space-2);
   }
 
   .status {
-    min-width: 150px;
+    min-width: min(150px, 100%);
   }
 </style>

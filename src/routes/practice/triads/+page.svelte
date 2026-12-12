@@ -500,7 +500,7 @@
   .where {
     display: flex;
     flex-direction: column;
-    min-width: 170px;
+    min-width: min(170px, 100%);
   }
 
   .where-bar {
