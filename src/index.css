@@ -163,7 +163,8 @@ a:hover {
 }
 
 /* Note dots: root is ink, third and fifth are the accent, other scale
-   notes a pale tint of it. Lightness differs between all three, not just hue. */
+   notes a neutral gray so only the chord tones carry colour. Lightness
+   differs between all three, not just hue. */
 .fw-dot {
   display: inline-flex;
   align-items: center;
@@ -191,17 +192,8 @@ a:hover {
 }
 
 .fw-dot.is-tone {
-  background: var(--periwinkle);
-  color: var(--on-periwinkle);
-}
-
-/* the pale tint would outshine the accent on a dark page, so other scale
-   notes sit back on a darker ground there */
-@media (prefers-color-scheme: dark) {
-  .fw-dot.is-tone {
-    background: var(--line-strong);
-    color: var(--ink);
-  }
+  background: var(--line-strong);
+  color: var(--ink);
 }
 
 .fw-dot.is-off {
