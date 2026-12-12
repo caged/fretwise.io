@@ -32,39 +32,47 @@ export const PRESETS = [
   { id: "pop", genre: "pop", title: "I–V–vi–IV", mode: "major", blurb: "The pop progression", numerals: ["I", "V", "VIm", "IV"] },
   { id: "minor-iv", genre: "pop", title: "I–iii–IV–iv", mode: "major", blurb: "Major with a minor iv", numerals: ["I", "IIIm", "IV", "IVm"] },
   {
-    id: "soul-vamp",
-    genre: "rnb",
+    id: "minor-blues",
+    genre: "blues",
+    title: "i7–iv7–♭VI7–V7",
+    mode: "minor",
+    blurb: "Minor 12-bar blues",
+    numerals: ["Im7", "IVm7", "bVI7", "V7"],
+    bars: [0, 0, 0, 0, 1, 1, 0, 0, 2, 3, 0, 3],
+  },
+  {
+    id: "minor-blues-8",
+    genre: "blues",
+    title: "i7–iv7–V7",
+    mode: "minor",
+    blurb: "Minor 8-bar blues",
+    numerals: ["Im7", "IVm7", "V7"],
+    bars: [0, 0, 1, 1, 0, 2, 0, 2],
+  },
+  {
+    id: "minor-vamp",
+    genre: "blues",
     title: "i7–iv7",
     mode: "minor",
-    blurb: "Minor soul vamp",
+    blurb: "Minor blues vamp",
     numerals: ["Im7", "IVm7"],
     bars: [0, 0, 1, 1],
   },
   {
-    id: "neo-soul",
-    genre: "rnb",
-    title: "♭VImaj7–V7–i7",
-    mode: "minor",
-    blurb: "Neo-soul turnaround",
-    numerals: ["bVImaj7", "V7", "Im7"],
-    bars: [0, 1, 2, 2],
+    id: "twelve-bar",
+    genre: "blues",
+    title: "I7–IV7–V7",
+    mode: "major",
+    blurb: "12-bar blues",
+    numerals: ["I7", "IV7", "V7"],
+    bars: [0, 0, 0, 0, 1, 1, 0, 0, 2, 1, 0, 2],
   },
-  {
-    id: "minor-two-five",
-    genre: "rnb",
-    title: "iiø7–V7–i7",
-    mode: "minor",
-    blurb: "Minor two-five",
-    numerals: ["IIm7b5", "V7", "Im7"],
-    bars: [0, 1, 2, 2],
-  },
-  { id: "royal-road", genre: "rnb", title: "IVmaj7–V7–iii7–vi7", mode: "major", blurb: "Royal road", numerals: ["IVmaj7", "V7", "IIIm7", "VIm7"] },
 ];
 
 export const GENRES = [
   { id: "rock", title: "Rock" },
   { id: "pop", title: "Pop" },
-  { id: "rnb", title: "R&B" },
+  { id: "blues", title: "Blues" },
 ];
 
 export const MODE_LABELS = { major: "Major", minor: "Minor" };
@@ -106,7 +114,7 @@ export function progressionChords(tonic, preset) {
  * One chord name per bar for a single pass of the progression.
  *
  * @example
- * progressionBars("A", presetById("soul-vamp")) // ["Am7", "Am7", "Dm7", "Dm7"]
+ * progressionBars("A", presetById("minor-vamp")) // ["Am7", "Am7", "Dm7", "Dm7"]
  */
 export function progressionBars(tonic, preset) {
   const chords = progressionChords(tonic, preset);

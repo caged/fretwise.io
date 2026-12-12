@@ -1,30 +1,67 @@
 <script>
+  /**
+   * Chord progressions, full screen: a key and progression are ready to play
+   * the moment the page opens (random, unless the link names them), every
+   * setting lives in the top bar, and the URL always links back to this setup.
+   */
   import { getContext, onMount, untrack } from "svelte";
+  import { cubicOut } from "svelte/easing";
+  import { afterNavigate, replaceState } from "$app/navigation";
   import { emitNoteOn } from "$lib/noteEvents.js";
-  import { buildSession, defaultSettings } from "$lib/practice/session.js";
+  import { buildSession } from "$lib/practice/session.js";
   import { createTransport } from "$lib/practice/transport.js";
-  import PracticeSetup from "$lib/practice/PracticeSetup.svelte";
-  import PracticePlayer from "$lib/practice/PracticePlayer.svelte";
-  import PracticeNav from "$lib/practice/PracticeNav.svelte";
   import { practiceKeys } from "$lib/practice/keys.js";
+  import { presetById, keyFor } from "$lib/practice/progressions.js";
+  import { prettyName } from "$lib/theory.js";
+  import TabLine from "$lib/practice/TabLine.svelte";
+  import JamBar from "$lib/practice/jam/JamBar.svelte";
+  import JamChords from "$lib/practice/jam/JamChords.svelte";
+  import JamPlayer from "$lib/practice/jam/JamPlayer.svelte";
+  import {
+    DEFAULTS,
+    fromParams,
+    toParams,
+    randomState,
+    reroll,
+    sessionSettings,
+    clampBpm,
+  } from "$lib/practice/jam/state.js";
+  import { rowTracker } from "$lib/practice/jam/rows.js";
 
   const { player } = getContext("app");
 
-  let settings = $state(defaultSettings());
-  let bpm = $state(80);
-  let click = $state(true);
-  let countIn = $state(true);
-  let loop = $state(false);
+  /** Rows of tab on screen: the line before, the one playing and the next ones. */
+  const LINES_SHOWN = 4;
 
-  /** "setup" or "play" */
-  let view = $state("setup");
-  let listening = $state(false);
+  let state = $state({ ...DEFAULTS });
+  let click = $state(true);
+  let ready = $state(false);
+  /** SvelteKit's router is up (replaceState throws before then). */
+  let routed = $state(false);
   let playing = $state(false);
   let position = $state(null);
   let bar = $state(0);
 
-  const session = $derived(buildSession(settings));
-  const previewBars = $derived(session.bars.filter((b) => b.pass === 0));
+  const session = $derived(buildSession(sessionSettings(state)));
+  const current = $derived(session.bars[bar] ?? session.bars[0]);
+  const lineIndex = $derived(
+    Math.max(0, session.lines.findIndex((line) => line.bars.some((b) => b.index === current?.index))),
+  );
+  const track = rowTracker(LINES_SHOWN);
+  const view = $derived(track(session, lineIndex));
+  const rows = $derived(view.rows);
+  const playingLine = $derived(rows[view.active]?.line);
+  const beat = $derived(position && playing ? position.beat : -1);
+  const playhead = $derived(
+    position && !position.countIn ? { bar: position.bar, slots: position.slot + position.progress } : { bar: current?.index ?? 0, slots: 0 },
+  );
+  // The tab grows with the screen, up to a size where it still reads as tab.
+  const stageWidth = $derived(Math.round((36 + (playingLine?.bars.length ?? 4) * 276) * 1.3));
+
+  const title = $derived.by(() => {
+    const preset = presetById(state.preset);
+    return `${preset.title} in ${prettyName(keyFor(state.key, preset).name)}`;
+  });
 
   let transport = null;
   let frame = 0;
@@ -42,6 +79,7 @@
   }
 
   onMount(() => {
+    Object.assign(state, fromParams(new URLSearchParams(window.location.search)) ?? randomState());
     transport = createTransport({
       audio: {
         time: () => player.time(),
@@ -51,13 +89,10 @@
         stop: () => player.stop(),
       },
       onNote: emitNoteOn,
-      onEnd: () => {
-        playing = false;
-        position = null;
-        listening = false;
-        bar = 0;
-      },
     });
+    transport.setLoop(true);
+    transport.setCountIn(true);
+    ready = true;
     return () => {
       cancelAnimationFrame(frame);
       transport?.stop();
@@ -65,115 +100,196 @@
     };
   });
 
-  $effect(() => transport?.setTempo(bpm));
+  afterNavigate(() => (routed = true));
+
+  // The address bar always holds a link to this exact setup.
+  $effect(() => {
+    if (!ready || !routed) return;
+    replaceState(`${window.location.pathname}?${toParams(state)}`, {});
+  });
+
+  $effect(() => transport?.setBars(session.bars));
+  $effect(() => transport?.setTempo(state.bpm));
   $effect(() => transport?.setClick(click));
-  $effect(() => transport?.setCountIn(countIn));
-  $effect(() => transport?.setLoop(loop));
 
-  // What the transport plays: the whole session, or the first line to listen to.
+  // Any change in the top bar stops the music and goes back to the first bar.
+  const setup = $derived([state.key, state.preset, state.style, state.play, state.strum, state.arpeggio].join("|"));
+  let lastSetup = null;
   $effect(() => {
-    const bars = view === "play" ? session.bars : previewBars;
-    transport?.setBars(bars);
+    const now = setup;
+    if (!ready) return;
+    if (lastSetup !== null && now !== lastSetup) untrack(stop);
+    lastSetup = now;
   });
-
-  // Changing the setup while listening stops the preview.
-  $effect(() => {
-    JSON.stringify(settings);
-    untrack(() => listening && stopAll());
-  });
-
-  function stopAll() {
-    transport?.stop();
-    listening = false;
-    playing = false;
-    position = null;
-    bar = 0;
-  }
-
-  function start() {
-    stopAll();
-    view = "play";
-    transport.setBars(session.bars);
-    window.scrollTo({ top: 0 });
-    transport.play(0);
-    follow();
-  }
-
-  function listen() {
-    if (listening) return stopAll();
-    stopAll();
-    transport.setBars(previewBars);
-    listening = true;
-    transport.play(0);
-    follow();
-  }
 
   function toggle() {
+    if (!transport) return;
     if (transport.playing) {
       transport.pause();
       playing = false;
       position = null;
     } else {
       transport.play(bar);
+      playing = true;
       follow();
     }
+  }
+
+  function stop() {
+    cancelAnimationFrame(frame);
+    transport?.stop();
+    playing = false;
+    position = null;
+    bar = 0;
   }
 
   function seek(index) {
     bar = index;
     position = null;
-    transport.seek(index);
-    if (transport.playing) follow();
+    transport?.seek(index);
+    if (transport?.playing) follow();
   }
 
-  /** Space bar: start the session from setup, then play or pause it. */
+  function newProgression() {
+    Object.assign(state, reroll(state));
+  }
+
+  const still = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /** The line before last slides up and off, so the rows under it move up one. */
+  function leave(node) {
+    const style = getComputedStyle(node);
+    const height = parseFloat(style.height);
+    const pad = parseFloat(style.paddingBottom);
+    const opacity = +style.opacity;
+    return {
+      duration: still() ? 0 : 450,
+      easing: cubicOut,
+      css: (t, u) =>
+        `overflow: hidden; height: ${t * height}px; padding-bottom: ${t * pad}px; opacity: ${t * opacity}; ` +
+        `transform: translateY(${-u * 40}px);`,
+    };
+  }
+
+  /** A new line comes up faint from below. */
+  function arrive(node) {
+    const opacity = +getComputedStyle(node).opacity;
+    return {
+      delay: still() ? 0 : 150,
+      duration: still() ? 0 : 450,
+      easing: cubicOut,
+      css: (t) => `opacity: ${t * opacity}; transform: translateY(${(1 - t) * 16}px);`,
+    };
+  }
+
   const handleKeys = practiceKeys({
-    toggle: () => {
-      if (!transport) return;
-      if (view === "setup") start();
-      else toggle();
-    },
+    toggle,
+    faster: () => (state.bpm = clampBpm(state.bpm + 10)),
+    slower: () => (state.bpm = clampBpm(state.bpm - 10)),
   });
-
-  function setup() {
-    stopAll();
-    view = "setup";
-    window.scrollTo({ top: 0 });
-  }
 </script>
 
 <svelte:head>
-  <title>Practice chord progressions · Fretwise</title>
+  <title>{ready ? `${title} · ` : ""}Chord progressions · Fretwise</title>
 </svelte:head>
 
 <svelte:window onkeydown={handleKeys} />
 
-{#if view === "setup"}
-  <PracticeNav />
-  <PracticeSetup
-    bind:settings
-    bind:bpm
-    bind:click
-    bind:countIn
-    bind:loop
-    {session}
-    {listening}
-    playhead={position && !position.countIn ? { bar: position.bar, slots: position.slot + position.progress } : null}
-    onstart={start}
-    onlisten={listen} />
-{:else}
-  <PracticePlayer
-    {settings}
-    {session}
-    bind:bpm
-    bind:click
-    bind:countIn
-    bind:loop
-    {position}
-    {bar}
-    {playing}
-    ontoggle={toggle}
-    onstop={stopAll}
-    onseek={seek}
-    onsetup={setup} />
-{/if}
+<div class="jam">
+  {#if ready}
+    <JamBar bind:state onreroll={newProgression} />
+
+    <div class="stage-scroll">
+      <div class="stage" style="max-width: {stageWidth}px">
+        <h1 class="visually-hidden">{title}</h1>
+        <div class="top" style="padding-left: {(34 / (36 + (playingLine?.bars.length ?? 4) * 276)) * 100}%">
+          <JamChords bars={playingLine?.bars ?? []} {current} {beat} onseek={seek} />
+          <JamPlayer bind:bpm={state.bpm} bind:click {playing} {beat} onplay={toggle} />
+        </div>
+        <div class="tab">
+          <!-- A new key or progression swaps the rows at once; only playing moves them. -->
+          {#key session}
+            {#each rows as row, k (row.key)}
+              <div class="row" class:played={k < view.active} class:upcoming={k > view.active} in:arrive out:leave>
+                <TabLine
+                  bars={row.line.bars}
+                  playhead={k === view.active ? playhead : null}
+                  label="Tab, line {k + 1}"
+                  onseek={seek}
+                  fit
+                />
+              </div>
+            {/each}
+          {/key}
+        </div>
+      </div>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .jam {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    /* Halfway between the subtle gray and white. */
+    --tab-ground: color-mix(in srgb, var(--surface-subtle) 50%, var(--surface));
+    background: var(--tab-ground);
+  }
+
+  .stage-scroll {
+    flex: 1 1 auto;
+    overflow-x: auto;
+    padding: var(--space-6) var(--space-12) var(--space-12);
+  }
+
+  .stage {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+    min-width: 600px;
+    margin: 0 auto;
+  }
+
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-6);
+  }
+
+  .tab {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Spacing is padding, not gap, so a leaving row can fold it away. */
+  .row {
+    padding-bottom: var(--space-8);
+    transition: opacity 450ms ease;
+  }
+
+  .row.played {
+    opacity: 0.55;
+  }
+
+  .row.upcoming {
+    opacity: 0.4;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 720px) {
+    .stage-scroll {
+      padding: var(--space-4);
+    }
+  }
+</style>

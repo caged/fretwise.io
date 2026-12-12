@@ -13,10 +13,10 @@ describe("progressions", () => {
       "minor-ballad": ["Am", "Dm", "G", "C"],
       pop: ["A", "E", "F#m", "D"],
       "minor-iv": ["A", "C#m", "D", "Dm"],
-      "soul-vamp": ["Am7", "Dm7"],
-      "neo-soul": ["Fmaj7", "E7", "Am7"],
-      "minor-two-five": ["Bm7b5", "E7", "Am7"],
-      "royal-road": ["Dmaj7", "E7", "C#m7", "F#m7"],
+      "minor-blues": ["Am7", "Dm7", "F7", "E7"],
+      "minor-blues-8": ["Am7", "Dm7", "E7"],
+      "minor-vamp": ["Am7", "Dm7"],
+      "twelve-bar": ["A7", "D7", "E7"],
     });
   });
 
@@ -32,7 +32,14 @@ describe("progressions", () => {
   });
 
   it("holds vamp chords for two bars", () => {
-    expect(progressionBars("A", presetById("neo-soul"))).toEqual(["Fmaj7", "E7", "Am7", "Am7"]);
+    expect(progressionBars("A", presetById("minor-vamp"))).toEqual(["Am7", "Am7", "Dm7", "Dm7"]);
+  });
+
+  it("lays the 12-bar blues out over twelve bars", () => {
+    expect(progressionBars("A", presetById("twelve-bar"))).toEqual(
+      ["A7", "A7", "A7", "A7", "D7", "D7", "A7", "A7", "E7", "D7", "A7", "E7"],
+    );
+    expect(progressionBars("A", presetById("minor-blues"))).toHaveLength(12);
   });
 
   it("gives one bar per chord otherwise", () => {

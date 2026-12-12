@@ -6,7 +6,7 @@
     { label: "Scales", href: "/", match: (path) => path === "/" },
     { label: "Chords", href: "/chords", match: (path) => path.startsWith("/chords") },
     { label: "Circle", href: "/circle", match: (path) => path.startsWith("/circle") },
-    { label: "Practice", href: "/practice/progressions", match: (path) => path.startsWith("/practice") },
+    { label: "Practice", href: "/practice", match: (path) => path.startsWith("/practice") },
   ];
 </script>
 

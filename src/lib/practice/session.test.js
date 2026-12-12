@@ -76,7 +76,7 @@ describe("buildSession", () => {
   });
 
   it("holds each chord of a vamp for two bars", () => {
-    const settings = { ...defaultSettings(), key: "A", preset: "soul-vamp" };
+    const settings = { ...defaultSettings(), key: "A", preset: "minor-vamp" };
     const { bars, lines } = buildSession(settings);
     expect(bars).toHaveLength(24);
     expect(lines[0].bars.map((b) => b.chord)).toEqual(["Am7", "Am7", "Dm7", "Dm7"]);
@@ -90,10 +90,11 @@ describe("buildSession", () => {
     expect(a).toEqual(b);
   });
 
-  it("changes voicing each pass when mixing them", () => {
+  it("mixes voicings within every pass when mixing them", () => {
     const settings = { ...popInG(), style: "mix" };
     const { bars } = buildSession(settings);
-    expect([0, 4, 8].map((i) => bars[i].voicing.style)).toEqual(["open", "barre", "triads"]);
+    expect(bars.slice(0, 4).map((b) => b.voicing.style)).toEqual(["open", "triads", "barre", "triads"]);
+    expect(bars.slice(4, 8).map((b) => b.voicing.style)).toEqual(["triads", "barre", "triads", "open"]);
   });
 });
 

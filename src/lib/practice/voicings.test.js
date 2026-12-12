@@ -7,7 +7,7 @@ import {
   nearestTriad,
   triadInversion,
   voicePass,
-  styleForPass,
+  mixVoicing,
   triadSetForPass,
 } from "./voicings.js";
 
@@ -92,9 +92,21 @@ describe("voicePass", () => {
     expect(pass[0]).toBe(pass[3]);
   });
 
-  it("cycles open, barre and triads when mixing", () => {
-    expect([0, 1, 2, 3].map((p) => styleForPass("mix", p))).toEqual(["open", "barre", "triads", "open"]);
-    expect(voicePass(["G"], "mix", 1)[0].style).toBe("barre");
+  it("mixes open, triads and barre chords within a line", () => {
+    const pass = voicePass(["G", "D", "Em", "C"], "mix", 0);
+    expect(pass.map((v) => v.style)).toEqual(["open", "triads", "barre", "triads"]);
+    expect(pass[1].set).toBe("Strings 3–1");
+    expect(pass[3].set).toBe("Strings 5–3");
+  });
+
+  it("shifts the mix along each pass and moves the triads to the other string sets", () => {
+    expect([0, 1, 2, 3].map((i) => mixVoicing(i, 1))).toEqual([
+      { style: "triads", set: "Strings 4–2" },
+      { style: "barre" },
+      { style: "triads", set: "Strings 6–4" },
+      { style: "open" },
+    ]);
+    expect(voicePass(["G", "D"], "mix", 1)[0].set).toBe("Strings 4–2");
   });
 
   it("moves triads to the next string set each pass", () => {
@@ -107,9 +119,14 @@ describe("voicePass", () => {
     expect(voicePass(["G"], "triads", 1)[0].set).toBe("Strings 4–2");
   });
 
-  it("moves on a set each time a mix comes round to triads", () => {
-    expect([2, 5, 8].map((p) => triadSetForPass("mix", p))).toEqual(["Strings 3–1", "Strings 4–2", "Strings 5–3"]);
-    expect(voicePass(["G"], "mix", 5)[0].set).toBe("Strings 4–2");
+  it("walks the string sets pass by pass", () => {
+    expect([0, 1, 2, 3, 4].map(triadSetForPass)).toEqual([
+      "Strings 3–1",
+      "Strings 4–2",
+      "Strings 5–3",
+      "Strings 6–4",
+      "Strings 3–1",
+    ]);
   });
 
   it("drills one inversion per pass", () => {

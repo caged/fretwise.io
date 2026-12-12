@@ -32,6 +32,8 @@
     <circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v4.5l3 2" />
   {:else if name === "loop"}
     <path d="M17 2l3 3-3 3" /><path d="M4 11V9a4 4 0 0 1 4-4h12" /><path d="M7 22l-3-3 3-3" /><path d="M20 13v2a4 4 0 0 1-4 4H4" />
+  {:else if name === "dice"}
+    <rect x="4" y="4" width="16" height="16" rx="3" /><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none" /><circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none" /><circle cx="9" cy="15" r="1.2" fill="currentColor" stroke="none" /><circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none" />
   {:else if name === "check"}
     <path d="M6 12.5l4 4 8-9" />
   {/if}

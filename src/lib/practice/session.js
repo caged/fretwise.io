@@ -4,7 +4,7 @@
  * The tab, the chord cards and the transport all read from this one list.
  */
 import { progressionBars, presetById } from "./progressions.js";
-import { voicePass, styleForPass } from "./voicings.js";
+import { voicePass } from "./voicings.js";
 
 /** Eighth notes in a bar of 4/4. */
 export const SLOTS = 8;
@@ -144,7 +144,6 @@ export function buildSession(settings) {
           barInPass: i,
           technique,
           voicing,
-          concreteStyle: styleForPass(settings.style, pass),
           events:
             technique === "strum" ? strumEvents(voicing, strum.pattern) : arpeggioEvents(voicing, arpeggio.pattern),
         };
