@@ -51,6 +51,9 @@
   const view = $derived(track(session, lineIndex));
   const rows = $derived(view.rows);
   const playingLine = $derived(rows[view.active]?.line);
+  // Every chord of the pass that's playing, not just this line's: a 12-bar
+  // blues opens with four bars of one chord.
+  const passBars = $derived(session.bars.filter((b) => b.pass === current?.pass));
   const beat = $derived(position && playing ? position.beat : -1);
   const countingIn = $derived(Boolean(position && playing && position.countIn));
   const playhead = $derived(
@@ -204,7 +207,7 @@
       <div class="stage" style="max-width: {stageWidth}px">
         <h1 class="visually-hidden">{title}</h1>
         <div class="top" style="padding-left: {(34 / (36 + (playingLine?.bars.length ?? 4) * 276)) * 100}%">
-          <JamChords bars={playingLine?.bars ?? []} {current} beat={countingIn ? -1 : beat} onseek={seek} />
+          <JamChords bars={passBars} {current} beat={countingIn ? -1 : beat} onseek={seek} />
           <JamPlayer bind:bpm={state.bpm} bind:click {playing} {beat} countIn={countingIn} onplay={toggle} />
         </div>
         <div class="tab">
