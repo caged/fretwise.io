@@ -28,9 +28,6 @@
   let rotation = $state(-(startSlot >= 0 ? startSlot : 1) * 30);
 
   const view = $derived(keyView(index, mode));
-  const signatureLine = $derived(
-    view.signature.count ? `${view.signature.label}: ${view.signature.notes.map(prettyName).join(" ")}` : view.signature.label,
-  );
 
   function pick(next, nextMode) {
     rotation -= shortestTurn(index, next) * 30;
@@ -82,7 +79,6 @@
 
   <div class="key">
     <h2 class="key-title">{prettyName(view.title)}</h2>
-    <p class="key-sig">{signatureLine}. <span class="fw-muted">Each step clockwise adds a sharp.</span></p>
     <div class="fw-field">
       <span class="fw-label" id="home-note">Home note</span>
       <div class="cs-seg" role="group" aria-labelledby="home-note">
@@ -103,11 +99,7 @@
         degrees={view.degrees} />
     </div>
     <p class="explain">
-      {prettyName(view.title)} and {prettyName(view.relative.title)} share these seven notes. Switch the home note and the
-      row turns, but the notes stay the same. On the neck below, the dots don't move; only the home note changes.
-    </p>
-    <p class="fw-muted small">
-      In fifths order: {view.fifthsOrder.map(prettyName).join(" ")}, the outlined slice of the circle.
+      {prettyName(view.title)} and {prettyName(view.relative.title)} share these seven notes. On the neck below, the dots don't move; only the home note changes.
     </p>
   </div>
 </section>
@@ -207,7 +199,6 @@
     color: var(--ink);
   }
 
-  .key-sig,
   .explain,
   .body {
     margin: 0;

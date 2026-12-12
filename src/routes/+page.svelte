@@ -184,11 +184,6 @@
 <ul class="legend">
   <li><span class="fw-dot is-root swatch"></span>Root</li>
   <li><span class="fw-dot is-chord swatch"></span>Third and fifth</li>
-  <li><span class="fw-dot is-tone swatch"></span>Other scale notes</li>
-  {#if boardData !== fretData}
-    <li><span class="sample out">{prettyName(scaleObj.notes[0] ?? "C")}</span>Scale notes outside this position</li>
-  {/if}
-  <li><span class="sample">{prettyName(scaleObj.notes[0] ? Note.transpose(scaleObj.notes[0], "2m") : "C#")}</span>Not in the scale</li>
 </ul>
 
 {#if triads.length > 0}
@@ -256,15 +251,5 @@
   .swatch {
     width: 14px;
     height: 14px;
-  }
-
-  .sample {
-    font-family: var(--font-body);
-    font-size: 12px;
-  }
-
-  .sample.out {
-    color: var(--ink-body);
-    font-weight: 600;
   }
 </style>

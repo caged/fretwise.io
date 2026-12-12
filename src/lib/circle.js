@@ -105,8 +105,6 @@ export function keyView(index, mode = "major") {
     /** The scale from the home note. */
     scale: isMajor ? major.scale : minor.natural.scale,
     degrees: (isMajor ? major.grades : minor.natural.grades).map(degreeLabel),
-    /** The seven notes as neighbours on the circle: IV I V ii vi iii vii°. */
-    fifthsOrder: Array.from({ length: 7 }, (_, k) => Note.transposeFifths(major.tonic, k - 1)),
     chords: triadList(triads),
     related,
     strong: isMajor
