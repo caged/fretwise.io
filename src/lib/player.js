@@ -1,5 +1,6 @@
 import { createGuitar } from "./audio/guitar.js";
 import { createBand } from "./audio/band.js";
+import { createLead } from "./audio/lead.js";
 
 /**
  * The app's note player. Notes are synthesised as a plucked steel-string
@@ -36,6 +37,10 @@ export default function player() {
   let band = null;
   /** The backing band (audio/band.js), made on first use on the guitar's audio clock. */
   player.band = () => (band ??= createBand(guitar.output()));
+
+  let lead = null;
+  /** An overdriven electric lead (audio/lead.js) with real slurs, on the same clock. */
+  player.lead = () => (lead ??= createLead(guitar.output()));
 
   player.onNote = (fn) => {
     listeners.add(fn);
