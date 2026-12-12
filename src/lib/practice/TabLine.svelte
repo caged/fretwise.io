@@ -16,6 +16,7 @@
     playhead = null,
     label = "Tab",
     onseek = undefined,
+    fit = false,
   } = $props();
 
   const LEFT = 34;
@@ -48,9 +49,9 @@
 
 </script>
 
-<div class="tab-scroll">
+<div class="tab-scroll" class:fit>
 <div class="tab-line">
-  <svg viewBox="0 0 {width} 150" role="img" aria-label={label} style="max-width: {(width / 1140) * 100}%">
+  <svg viewBox="0 0 {width} 150" role="img" aria-label={label} style={fit ? undefined : `max-width: ${(width / 1140) * 100}%`}>
     {#if local >= 0}
       <rect class="now" x={barX(local) + 1} y="2" width={BAR_W - 2} height="146" rx="8" />
     {/if}
@@ -107,7 +108,7 @@
   </svg>
 
   {#if onseek}
-    <div class="seek" style="left: {(LEFT / width) * 100}%; width: {((bars.length * BAR_W) / width) * 100}%; max-width: {((bars.length * BAR_W) / 1140) * 100}%">
+    <div class="seek" style="left: {(LEFT / width) * 100}%; width: {((bars.length * BAR_W) / width) * 100}%; {fit ? '' : `max-width: ${((bars.length * BAR_W) / 1140) * 100}%`}">
       {#each bars as bar (bar.index)}
         <button type="button" aria-label="Play from bar {bar.index + 1}, {prettyName(bar.chord)}" onclick={() => onseek(bar.index)}></button>
       {/each}
@@ -125,6 +126,13 @@
   .tab-line {
     position: relative;
     min-width: 600px;
+  }
+
+  /* Sized by its container (which scrolls instead, on a phone). */
+  .fit,
+  .fit .tab-line {
+    overflow: visible;
+    min-width: 0;
   }
 
   svg {
@@ -177,7 +185,7 @@
   }
 
   .knockout {
-    fill: var(--surface);
+    fill: var(--tab-ground, var(--surface));
   }
 
   .knockout.on-now {
