@@ -1,13 +1,16 @@
 /**
- * The tab rows on the jam page: the line playing plus the next few, each
- * with a key that only ever moves forward. When the music reaches the next
- * line the top row leaves, the rest move up and one new row comes in at the
- * bottom, even when the session wraps back to its first line.
+ * The tab rows on the jam page. At the start the first line is on top;
+ * once the second line is reached, the line playing stays in the second
+ * row with the one before it above. Each row has a key that only moves
+ * forward, so when the music reaches the next line the top row leaves,
+ * the rest move up one and a new row comes in at the bottom, even when
+ * the session wraps back to its first line.
  */
 
 /**
  * @param {number} shown rows on screen
- * @returns a function from (session, line playing) to rows of { line, key }
+ * @returns a function from (session, line playing) to
+ *   { rows: [{ line, key }], active } where `active` is the playing row
  */
 export function rowTracker(shown) {
   let session = null;
@@ -25,9 +28,11 @@ export function rowTracker(shown) {
       step += (index - line + n) % n;
       line = index;
     }
-    return Array.from({ length: Math.min(shown, n) }, (_, k) => ({
-      line: current.lines[(index + k) % n],
-      key: `${generation}:${step + k}`,
+    const first = Math.max(0, step - 1);
+    const rows = Array.from({ length: shown }, (_, k) => ({
+      line: current.lines[(first + k) % n],
+      key: `${generation}:${first + k}`,
     }));
+    return { rows, active: step - first };
   };
 }

@@ -30,8 +30,8 @@
 
   const { player } = getContext("app");
 
-  /** Lines of tab on screen: the one playing and the next ones. */
-  const LINES_SHOWN = 3;
+  /** Rows of tab on screen: the line before, the one playing and the next ones. */
+  const LINES_SHOWN = 4;
 
   let state = $state({ ...DEFAULTS });
   let click = $state(true);
@@ -48,14 +48,15 @@
     Math.max(0, session.lines.findIndex((line) => line.bars.some((b) => b.index === current?.index))),
   );
   const track = rowTracker(LINES_SHOWN);
-  const rows = $derived(track(session, lineIndex));
-  const shown = $derived(rows.map((row) => row.line));
+  const view = $derived(track(session, lineIndex));
+  const rows = $derived(view.rows);
+  const playingLine = $derived(rows[view.active]?.line);
   const beat = $derived(position && playing ? position.beat : -1);
   const playhead = $derived(
     position && !position.countIn ? { bar: position.bar, slots: position.slot + position.progress } : { bar: current?.index ?? 0, slots: 0 },
   );
   // The tab grows with the screen, up to a size where it still reads as tab.
-  const stageWidth = $derived(Math.round((36 + (shown[0]?.bars.length ?? 4) * 276) * 1.3));
+  const stageWidth = $derived(Math.round((36 + (playingLine?.bars.length ?? 4) * 276) * 1.3));
 
   const title = $derived.by(() => {
     const preset = presetById(state.preset);
@@ -155,7 +156,7 @@
 
   const still = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /** The finished line fades and folds away, so the rows under it slide up. */
+  /** The line before last slides up and off, so the rows under it move up one. */
   function leave(node) {
     const style = getComputedStyle(node);
     const height = parseFloat(style.height);
@@ -164,8 +165,9 @@
     return {
       duration: still() ? 0 : 450,
       easing: cubicOut,
-      css: (t) =>
-        `overflow: hidden; height: ${t * height}px; padding-bottom: ${t * pad}px; opacity: ${t * t * opacity};`,
+      css: (t, u) =>
+        `overflow: hidden; height: ${t * height}px; padding-bottom: ${t * pad}px; opacity: ${t * opacity}; ` +
+        `transform: translateY(${-u * 40}px);`,
     };
   }
 
@@ -200,16 +202,22 @@
     <div class="stage-scroll">
       <div class="stage" style="max-width: {stageWidth}px">
         <h1 class="visually-hidden">{title}</h1>
-        <div class="top" style="padding-left: {(34 / (36 + (shown[0]?.bars.length ?? 4) * 276)) * 100}%">
-          <JamChords bars={shown[0]?.bars ?? []} {current} {beat} onseek={seek} />
+        <div class="top" style="padding-left: {(34 / (36 + (playingLine?.bars.length ?? 4) * 276)) * 100}%">
+          <JamChords bars={playingLine?.bars ?? []} {current} {beat} onseek={seek} />
           <JamPlayer bind:bpm={state.bpm} bind:click {playing} {beat} onplay={toggle} />
         </div>
         <div class="tab">
           <!-- A new key or progression swaps the rows at once; only playing moves them. -->
           {#key session}
             {#each rows as row, k (row.key)}
-              <div class="row" class:upcoming={k > 0} in:arrive out:leave>
-                <TabLine bars={row.line.bars} playhead={k === 0 ? playhead : null} label="Tab, line {k + 1}" onseek={seek} fit />
+              <div class="row" class:played={k < view.active} class:upcoming={k > view.active} in:arrive out:leave>
+                <TabLine
+                  bars={row.line.bars}
+                  playhead={k === view.active ? playhead : null}
+                  label="Tab, line {k + 1}"
+                  onseek={seek}
+                  fit
+                />
               </div>
             {/each}
           {/key}
@@ -259,6 +267,10 @@
   .row {
     padding-bottom: var(--space-8);
     transition: opacity 450ms ease;
+  }
+
+  .row.played {
+    opacity: 0.55;
   }
 
   .row.upcoming {
