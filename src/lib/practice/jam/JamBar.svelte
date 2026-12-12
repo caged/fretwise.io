@@ -14,7 +14,7 @@
   let { state = $bindable(), onreroll } = $props();
 
   const preset = $derived(presetById(state.preset));
-  const keyName = $derived(prettyName(keyFor(state.key, preset).name));
+  const keyName = $derived(prettyName(keyFor(state.key, preset).tonic));
 
   const keyGroups = $derived([
     {
