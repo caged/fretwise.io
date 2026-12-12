@@ -5,6 +5,7 @@
    */
   import Icon from "../Icon.svelte";
   import Picker from "./Picker.svelte";
+  import VoicingGlyph from "./VoicingGlyph.svelte";
   import { ROOTS, prettyName } from "../../theory.js";
   import { PRESETS, GENRES, presetById, progressionChords, keyFor } from "../progressions.js";
   import { VOICING_STYLES, STYLE_TITLES } from "../voicings.js";
@@ -37,9 +38,12 @@
     })),
   );
 
+  /** Whole chords first, then the smaller shapes, then the mix of them. */
+  const VOICING_ORDER = ["open", "barre", "triads", "inversions", "mix"];
+
   const voicingGroups = $derived([
     {
-      options: VOICING_STYLES.map((v) => ({ id: v.id, title: STYLE_TITLES[v.id] })),
+      options: VOICING_ORDER.map((id) => VOICING_STYLES.find((v) => v.id === id)).map((v) => ({ id: v.id, title: STYLE_TITLES[v.id] })),
       selected: state.style,
       onselect: (id) => (state.style = id),
     },
@@ -59,6 +63,10 @@
   const playTitle = $derived(PLAY_MODES.find((m) => m.id === state.play)?.title ?? "");
 </script>
 
+{#snippet voicingGlyph(option)}
+  <VoicingGlyph style={option.id} />
+{/snippet}
+
 <header class="bar">
   <a class="home" href="/practice" aria-label="Back to practice" title="Back to practice">
     <svg viewBox="0 0 100 100" width="28" height="28" aria-hidden="true">
@@ -74,7 +82,7 @@
     </button>
     <Picker label="Key" value={keyName} groups={keyGroups} />
     <Picker label="Progression" value={preset.title} groups={progressionGroups} columns={3} />
-    <Picker label="Voicing" value={STYLE_TITLES[state.style]} groups={voicingGroups} />
+    <Picker label="Voicing" value={STYLE_TITLES[state.style]} groups={voicingGroups} glyph={voicingGlyph} />
     <Picker label="Play" value={playTitle} groups={playGroups} columns={3} />
   </div>
 </header>

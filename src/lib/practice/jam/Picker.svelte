@@ -8,13 +8,16 @@
    * holds the technique and both patterns). Arrow keys move through the
    * choices, Enter or Space picks one, Escape closes.
    *
+   * Pass a `glyph` snippet to show the choices as a row of tiles, each with
+   * a small picture over its title.
+   *
    * @typedef {{ id: string, title: string, sub?: string }} Option
    * @typedef {{ title?: string, options: Option[], selected: string, onselect: (id: string) => void }} Group
    */
   import { tick } from "svelte";
 
-  /** @type {{ label: string, value: string, groups: Group[], columns?: number }} */
-  let { label, value, groups, columns = 1 } = $props();
+  /** @type {{ label: string, value: string, groups: Group[], columns?: number, glyph?: import("svelte").Snippet<[Option]> }} */
+  let { label, value, groups, columns = 1, glyph } = $props();
 
   const id = $props.id();
   let open = $state(false);
@@ -54,8 +57,8 @@
       event.preventDefault();
       list[(to + list.length) % list.length]?.focus();
     };
-    if (event.key === "ArrowDown") move(at + 1);
-    else if (event.key === "ArrowUp") move(at - 1);
+    if (event.key === "ArrowDown" || event.key === "ArrowRight") move(at + 1);
+    else if (event.key === "ArrowUp" || event.key === "ArrowLeft") move(at - 1);
     else if (event.key === "Home") move(0);
     else if (event.key === "End") move(list.length - 1);
     else if (event.key === "Escape") {
@@ -104,16 +107,18 @@
       {#each groups as group, g (g)}
         <div class="group" role="group" aria-label={group.title ?? label}>
           {#if group.title}<p class="group-title" aria-hidden="true">{group.title}</p>{/if}
-          <div class="options" class:is-grid={group.options.length > 6 && !group.options[0].sub}>
+          <div class="options" class:is-grid={!glyph && group.options.length > 6 && !group.options[0].sub} class:is-tiles={glyph}>
             {#each group.options as option (option.id)}
               {@const checked = option.id === group.selected}
               <button
                 type="button"
                 class="option"
+                class:tile={glyph}
                 role="menuitemradio"
                 aria-checked={checked}
                 tabindex="-1"
                 onclick={() => choose(group, option.id)}>
+                {#if glyph}{@render glyph(option)}{/if}
                 <span class="option-title">{option.title}</span>
                 {#if option.sub}<span class="option-sub">{option.sub}</span>{/if}
               </button>
@@ -234,6 +239,12 @@
     grid-template-columns: repeat(4, minmax(56px, 1fr));
   }
 
+  .options.is-tiles {
+    display: grid;
+    grid-template-columns: repeat(var(--tiles, 5), 112px);
+    gap: var(--space-2);
+  }
+
   .option {
     display: flex;
     flex-direction: column;
@@ -266,6 +277,23 @@
     font-weight: 600;
   }
 
+  .option.tile {
+    align-items: center;
+    gap: var(--space-2);
+    padding: 14px 8px 10px;
+    border: 1px solid var(--line);
+    text-align: center;
+  }
+
+  .option.tile[aria-checked="true"] {
+    border-color: var(--accent);
+  }
+
+  .option.tile .option-title {
+    font-size: 14px;
+    line-height: 18px;
+  }
+
   .option-sub {
     font-size: 14px;
     line-height: 20px;
@@ -281,6 +309,10 @@
       right: 16px;
       width: auto;
       grid-template-columns: 1fr;
+    }
+
+    .options.is-tiles {
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
     }
   }
 </style>
