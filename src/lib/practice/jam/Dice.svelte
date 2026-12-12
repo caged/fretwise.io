@@ -17,12 +17,12 @@
 
   /** Where each face sits on the cube, and the cube turn that shows it. */
   const FACES = [
-    { value: 1, place: "rotateY(0deg)", show: [0, 0] },
-    { value: 6, place: "rotateY(180deg)", show: [0, 180] },
-    { value: 3, place: "rotateY(90deg)", show: [0, -90] },
-    { value: 4, place: "rotateY(-90deg)", show: [0, 90] },
-    { value: 2, place: "rotateX(90deg)", show: [-90, 0] },
-    { value: 5, place: "rotateX(-90deg)", show: [90, 0] },
+    { value: 1, place: "rotateY(0deg)", show: [0, 0], tone: 0 },
+    { value: 6, place: "rotateY(180deg)", show: [0, 180], tone: 12 },
+    { value: 3, place: "rotateY(90deg)", show: [0, -90], tone: 9 },
+    { value: 4, place: "rotateY(-90deg)", show: [0, 90], tone: 6 },
+    { value: 2, place: "rotateX(90deg)", show: [-90, 0], tone: 3 },
+    { value: 5, place: "rotateX(-90deg)", show: [90, 0], tone: 14 },
   ];
 
   let rolls = $state(0);
@@ -40,8 +40,12 @@
 <span class="scene" aria-hidden="true">
   <span class="tilt">
     <span class="cube" style="transform: {turn}">
+      <!-- Inner planes fill the gaps the rounded corners leave. -->
+      <span class="core"></span>
+      <span class="core" style="transform: rotateX(90deg)"></span>
+      <span class="core" style="transform: rotateY(90deg)"></span>
       {#each FACES as f (f.value)}
-        <span class="face" style="transform: {f.place} translateZ(9px)">
+        <span class="face" style="transform: {f.place} translateZ(9px); --tone: {f.tone}%">
           {#each Array(9) as _, i (i)}
             <span class="pip" class:on={PIPS[f.value].includes(i)}></span>
           {/each}
@@ -77,28 +81,55 @@
     transition: transform 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 
+  /* Each face has its own tone and a soft highlight, so the sides read
+     apart without outlines. */
   .face {
+    --base: color-mix(in srgb, var(--ink) var(--tone), var(--surface));
     position: absolute;
     inset: 0;
     display: grid;
     grid-template: repeat(3, 1fr) / repeat(3, 1fr);
     place-items: center;
     box-sizing: border-box;
-    padding: 2px;
-    border: 1.5px solid currentColor;
-    border-radius: 4px;
-    background: var(--surface);
+    padding: 2.5px;
+    border-radius: 3.5px;
+    background: radial-gradient(circle at 30% 25%, color-mix(in srgb, white 60%, var(--base)), var(--base) 55%,
+        color-mix(in srgb, var(--ink) 12%, var(--base)));
+    box-shadow: inset 0 0 1.5px color-mix(in srgb, var(--ink) 30%, transparent);
     backface-visibility: hidden;
   }
 
+  .core {
+    position: absolute;
+    inset: 1px;
+    background: color-mix(in srgb, var(--ink) 18%, var(--surface));
+  }
+
+  /* A soft shadow under the die. */
+  .scene {
+    position: relative;
+  }
+
+  .scene::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    bottom: -5px;
+    height: 4px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--ink) 22%, transparent), transparent);
+    pointer-events: none;
+  }
+
   .pip {
-    width: 2.5px;
-    height: 2.5px;
+    width: 3px;
+    height: 3px;
     border-radius: 50%;
   }
 
   .pip.on {
-    background: currentColor;
+    background: radial-gradient(circle at 40% 35%, color-mix(in srgb, var(--ink) 70%, var(--surface)), var(--ink));
   }
 
   @media (prefers-reduced-motion: reduce) {
