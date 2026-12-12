@@ -23,7 +23,7 @@
   const SLOT_X = 22;
   const SLOT_W = 33.7;
   const TOP = 50;
-  const GAP = 13;
+  const GAP = 15;
   const STRINGS = 6;
   const BOTTOM = TOP + (STRINGS - 1) * GAP;
   /** Height of the drawing: the staff plus a little room under it. */
@@ -51,9 +51,9 @@
     {#each Array(STRINGS) as _, s (s)}
       <line class="string" x1={LEFT} y1={TOP + s * GAP} x2={right} y2={TOP + s * GAP} />
     {/each}
-    <text class="tab-letter" x="14" y="67">T</text>
-    <text class="tab-letter" x="14" y="84">A</text>
-    <text class="tab-letter" x="14" y="101">B</text>
+    <text class="tab-letter" x="14" y="72">T</text>
+    <text class="tab-letter" x="14" y="92">A</text>
+    <text class="tab-letter" x="14" y="112">B</text>
 
     {#each Array(bars.length + 1) as _, i (i)}
       <line class="barline" x1={barX(i)} y1={TOP} x2={barX(i)} y2={BOTTOM} />
@@ -65,7 +65,7 @@
       {#each bar.events as event, e (e)}
         {@const x = slotX(i, event.slot)}
         {#each event.notes as note (note.string)}
-          <rect class="knockout" class:on-now={i === local} x={x - 5 - (note.fret > 9 ? 3 : 0)} y={yFor(note.string) - 6} width={10 + (note.fret > 9 ? 6 : 0)} height="12" />
+          <rect class="knockout" class:on-now={i === local} x={x - 4.5 - (note.fret > 9 ? 3 : 0)} y={yFor(note.string) - 5.5} width={9 + (note.fret > 9 ? 6 : 0)} height="11" />
           <text class="fret" x={x} y={yFor(note.string) + 4}>{note.fret}</text>
         {/each}
         {#if event.dir === "down"}
@@ -162,7 +162,7 @@
   .fret {
     fill: var(--ink);
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
     text-anchor: middle;
   }
