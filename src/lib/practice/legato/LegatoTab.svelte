@@ -1,8 +1,9 @@
 <script>
   /**
-   * One line of legato tab: chord names over the bars, how each note is
-   * played (h, p, a pick stroke or m for the middle finger) in a row above
-   * the staff and slurs on the strings. It shares the look of every practice
+   * One line of legato tab: chord names over the bars, and for the picking
+   * variants how a note is played (a pick stroke, or m for the middle
+   * finger) in a row above the staff. Hammer-ons and pull-offs aren't
+   * marked. It shares the look of every practice
    * tab (tab/*): light strings, no rhythm stems; notes sit where they fall in
    * time, and triplets and sextuplets get a small number under the staff.
    * The bar that is playing is tinted and the note that is sounding turns
@@ -25,11 +26,13 @@
 
   let { bars = [], playhead = null, label = "Tab" } = $props();
 
-  const TOP = 56;
-  const BOTTOM = bottomOf(TOP);
   const MARK_Y = 40;
-  const TUPLET_Y = BOTTOM + 16;
-  const HEIGHT = TUPLET_Y + FOOT - 6;
+  /** Pick strokes and m need a row over the staff; plain legato lines sit like the jam tab. */
+  const marked = $derived(bars.some((bar) => bar.notes.some((note) => note.stroke || note.how === "finger")));
+  const TOP = $derived(marked ? 56 : 50);
+  const CHORD_Y = $derived(marked ? 20 : 24);
+  const TUPLET_Y = $derived(bottomOf(TOP) + 16);
+  const HEIGHT = $derived(TUPLET_Y + FOOT - 6);
 
   const starts = $derived(bars.reduce((xs, bar, i) => [...xs, (xs[i] ?? LEFT) + barWidth(bar)], [LEFT]));
   const right = $derived(starts.at(-1));
@@ -45,13 +48,6 @@
   const playX = $derived(local >= 0 ? noteX(local, playhead.beat) : null);
   const sounding = (bar, note) =>
     playhead && bar.index === playhead.bar && playhead.beat >= note.beat && playhead.beat < note.beat + note.dur;
-
-  /** Where a slur into this note starts: the note before, or the bar line if it was in the last bar. The h or p sits over the note it sounds. */
-  function slurFrom(i, n) {
-    const bar = bars[i];
-    if (n > 0) return noteX(i, bar.notes[n - 1].beat);
-    return starts[i] - 6;
-  }
 
   /** The notes of a bar grouped by beat. */
   function beats(bar) {
@@ -82,17 +78,13 @@
     {#each bars as bar, i (bar.index)}
       {@const chordChanged = i === 0 || bars[i - 1].chord !== bar.chord}
       {#if chordChanged}
-        <TabChord x={starts[i] + 14} y={20} name={prettyName(bar.chord)} now={i === local} />
+        <TabChord x={starts[i] + 14} y={CHORD_Y} name={prettyName(bar.chord)} now={i === local} />
       {/if}
 
       {#each bar.notes as note, n (n)}
         {@const x = noteX(i, note.beat)}
         {@const y = stringY(TOP, note.string)}
-        {#if note.how === "hammer" || note.how === "pull"}
-          {@const x0 = slurFrom(i, n)}
-          <path class="slur" d="M{x0 + 3} {y - 7}Q{(x0 + x) / 2} {y - 15} {x - 3} {y - 7}" />
-          <text class="mark" x={x} y={MARK_Y}>{note.how === "hammer" ? "h" : "p"}</text>
-        {:else if note.how === "finger"}
+        {#if note.how === "finger"}
           <text class="mark mark--finger" x={x} y={MARK_Y}>m</text>
         {:else if note.stroke === "down"}
           <path class="stroke" d="M{x - 4} {MARK_Y}V{MARK_Y - 7}H{x + 4}V{MARK_Y}" />
@@ -141,18 +133,12 @@
     font-weight: 600;
   }
 
-  .slur,
   .stroke {
     fill: none;
-    stroke: var(--ink-muted);
-    stroke-width: 1.1;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .stroke {
     stroke: var(--ink-body);
     stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .tuplet {

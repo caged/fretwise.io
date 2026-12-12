@@ -302,10 +302,6 @@
     <div class="legend">
       <h3>Reading the tab</h3>
       <dl>
-        <dt><em>h</em></dt>
-        <dd>Hammer on: fret the higher note without picking.</dd>
-        <dt><em>p</em></dt>
-        <dd>Pull off: flick the finger off to sound the lower note.</dd>
         {#if technique === "alternate"}
           <dt>
             <svg viewBox="0 0 12 10" width="12" aria-label="Downstroke"><path d="M2 9V2H10V9" /></svg>
