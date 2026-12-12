@@ -1,9 +1,13 @@
 <script>
-  /** Play, tempo and click, in a panel beside the chord blocks. */
+  /**
+   * Play, tempo and click, in a panel beside the chord blocks. During the
+   * count-in the beat dots are dotted outlines, so it reads apart from the
+   * bars that follow.
+   */
   import Icon from "../Icon.svelte";
   import { clampBpm } from "./state.js";
 
-  let { bpm = $bindable(), click = $bindable(), playing = false, beat = -1, onplay } = $props();
+  let { bpm = $bindable(), click = $bindable(), playing = false, beat = -1, countIn = false, onplay } = $props();
 
   const nudge = (delta) => (bpm = clampBpm(bpm + delta));
 </script>
@@ -12,7 +16,7 @@
   <button type="button" class="play" aria-label={playing ? "Pause" : "Play"} onclick={onplay}>
     <Icon name={playing ? "pause" : "play"} size={24} />
   </button>
-  <div class="beats" aria-hidden="true">
+  <div class="beats" class:is-count={countIn} aria-hidden="true">
     {#each Array(4) as _, i (i)}
       <span class="beat" class:is-on={i === beat} class:is-past={beat >= 0 && i < beat}></span>
     {/each}
@@ -60,6 +64,24 @@
 
   .beat.is-past {
     background: var(--ink-muted);
+  }
+
+  .is-count .beat {
+    box-sizing: border-box;
+    border: 1.5px dotted var(--ink-muted);
+    background: none;
+    box-shadow: none;
+  }
+
+  .is-count .beat.is-on,
+  .is-count .beat.is-past {
+    border-color: var(--accent);
+    background: none;
+  }
+
+  .is-count .beat.is-on {
+    border-style: dotted;
+    transform: scale(1.2);
   }
 
   .tempo {

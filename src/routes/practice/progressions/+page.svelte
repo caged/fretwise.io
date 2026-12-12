@@ -52,6 +52,7 @@
   const rows = $derived(view.rows);
   const playingLine = $derived(rows[view.active]?.line);
   const beat = $derived(position && playing ? position.beat : -1);
+  const countingIn = $derived(Boolean(position && playing && position.countIn));
   const playhead = $derived(
     position && !position.countIn ? { bar: position.bar, slots: position.slot + position.progress } : { bar: current?.index ?? 0, slots: 0 },
   );
@@ -203,8 +204,8 @@
       <div class="stage" style="max-width: {stageWidth}px">
         <h1 class="visually-hidden">{title}</h1>
         <div class="top" style="padding-left: {(34 / (36 + (playingLine?.bars.length ?? 4) * 276)) * 100}%">
-          <JamChords bars={playingLine?.bars ?? []} {current} {beat} onseek={seek} />
-          <JamPlayer bind:bpm={state.bpm} bind:click {playing} {beat} onplay={toggle} />
+          <JamChords bars={playingLine?.bars ?? []} {current} beat={countingIn ? -1 : beat} onseek={seek} />
+          <JamPlayer bind:bpm={state.bpm} bind:click {playing} {beat} countIn={countingIn} onplay={toggle} />
         </div>
         <div class="tab">
           <!-- A new key or progression swaps the rows at once; only playing moves them. -->
