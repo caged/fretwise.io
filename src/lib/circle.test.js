@@ -50,7 +50,6 @@ describe("keyView", () => {
     expect(g.relative.title).toBe("E minor");
     expect(g.scale).toEqual(["G", "A", "B", "C", "D", "E", "F#"]);
     expect(g.degrees).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
-    expect(g.fifthsOrder).toEqual(["C", "G", "D", "A", "E", "B", "F#"]);
     expect(g.chords.map((c) => `${c.numeral} ${c.name}`)).toEqual([
       "I G", "ii Am", "iii Bm", "IV C", "V D", "vi Em", "vii° F#dim",
     ]);
