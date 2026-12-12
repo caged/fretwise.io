@@ -118,8 +118,8 @@ export const WORKOUTS = [
 
 export const workoutById = (id) => WORKOUTS.find((w) => w.id === id) ?? WORKOUTS[0];
 
-/** How a workout climbs: after every full cycle, the next tempo up to the top. */
-export const LADDER = { step: 10, start: 30, top: 120 };
+/** Where a workout starts, and the tempo step once it's smooth. */
+export const LADDER = { step: 10, start: 30 };
 
 /** Fret of the root on the low E string, kept between 2 and 13. */
 export function rootFret(tonic) {
@@ -208,9 +208,9 @@ function layoutBar(bar, shape) {
  * Lays a workout out in a key, for a technique.
  *
  * `patterns` are for the tab: each pattern's bars once. `bars` are what
- * plays: each pattern its `reps` times in order (one cycle, after which
- * the tempo climbs), each bar marked with its pattern and rep, with the
- * chord of the backing under it.
+ * plays: each pattern its `reps` times in order (one cycle, then it
+ * repeats), each bar marked with its pattern and rep, with the chord of
+ * the backing under it.
  *
  * @param {Object} options
  * @param {string} options.workout - Workout id
