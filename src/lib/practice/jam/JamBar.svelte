@@ -60,7 +60,7 @@
 </script>
 
 <header class="bar">
-  <a class="home" href="/" aria-label="Fretwise home">
+  <a class="home" href="/practice" aria-label="Back to practice" title="Back to practice">
     <svg viewBox="0 0 100 100" width="28" height="28" aria-hidden="true">
       <path
         fill="var(--accent)"
