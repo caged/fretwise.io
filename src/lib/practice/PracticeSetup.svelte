@@ -9,7 +9,7 @@
   import MiniTab from "./MiniTab.svelte";
   import TabLine from "./TabLine.svelte";
   import { ROOTS, prettyName } from "../theory.js";
-  import { PRESETS, MODE_LABELS, presetById, progressionChords, keyFor } from "./progressions.js";
+  import { PRESETS, GENRES, MODE_LABELS, presetById, progressionChords, keyFor } from "./progressions.js";
   import {
     VOICING_STYLES,
     STYLE_TITLES,
@@ -50,7 +50,7 @@
   const keyLine = $derived(`${prettyName(key.name)} · ${key.scale.map(prettyName).join(" ")}`);
 
   /** The key's home chord, to show each voicing style on. */
-  const tonicChord = $derived(key.tonic + (preset.mode === "minor" ? "m" : preset.mode === "blues" ? "7" : ""));
+  const tonicChord = $derived(key.tonic + (preset.mode === "minor" ? "m" : ""));
   const stylePreviews = $derived({
     triads: TRIAD_SETS.map((set) => nearestTriad(tonicChord, null, set)),
     inversions: ["root", "first", "second"].map((inv) => triadInversion(tonicChord, inv)),
@@ -105,7 +105,6 @@
     <section aria-labelledby="step-key">
       <div class="step-head">
         <h2 id="step-key"><span>1</span> Key and progression</h2>
-        <p>Chord names follow the key. Minor and blues progressions switch the key to minor or dominant chords for you.</p>
       </div>
       <div class="key-row">
         <div class="fw-field">
@@ -118,22 +117,27 @@
         </div>
         <span class="fw-muted key-line">{keyLine}</span>
       </div>
-      <div class="grid grid--3">
-        {#each PRESETS as option (option.id)}
-          <button
-            type="button"
-            class="fw-option"
-            aria-pressed={settings.preset === option.id}
-            onclick={() => (settings.preset = option.id)}>
-            <span class="option-head">
-              <span class="option-title">{option.title}</span>
-              <span class="fw-tag">{MODE_LABELS[option.mode]}</span>
-            </span>
-            <span class="option-chords">{progressionChords(settings.key, option).map(prettyName).join(" · ")}</span>
-            <span class="fw-muted">{option.blurb}</span>
-          </button>
-        {/each}
-      </div>
+      {#each GENRES as genre (genre.id)}
+        <div class="genre">
+          <h3>{genre.title}</h3>
+          <div class="grid grid--4">
+            {#each PRESETS.filter((p) => p.genre === genre.id) as option (option.id)}
+              <button
+                type="button"
+                class="fw-option"
+                aria-pressed={settings.preset === option.id}
+                onclick={() => (settings.preset = option.id)}>
+                <span class="option-head">
+                  <span class="option-title">{option.title}</span>
+                  <span class="fw-tag">{MODE_LABELS[option.mode]}</span>
+                </span>
+                <span class="option-chords">{progressionChords(settings.key, option).map(prettyName).join(" · ")}</span>
+                <span class="fw-muted">{option.blurb}</span>
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/each}
     </section>
 
     <section aria-labelledby="step-voicing">
@@ -256,7 +260,6 @@
         <TabLine
           bars={line.bars}
           playhead={listening && playhead && line.bars.some((b) => b.index === playhead.bar) ? playhead : null}
-          showTechnique={settings.style === "mix" || line.stage === "mixed"}
           label="Tab preview of the first pass, line {i + 1}" />
       </div>
     {/each}
@@ -335,8 +338,21 @@
     gap: var(--space-3);
   }
 
-  .grid--3 {
+  .grid--4 {
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+
+  .genre + .genre {
+    margin-top: var(--space-6);
+  }
+
+  h3 {
+    margin: 0 0 var(--space-3);
+    font-family: var(--font-display);
+    font-size: 16px;
+    line-height: 22px;
+    font-weight: 600;
+    color: var(--ink);
   }
 
   .grid--5 {

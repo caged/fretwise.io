@@ -44,8 +44,16 @@ describe("arpeggioOrder", () => {
 });
 
 describe("buildSession", () => {
+  // A four-bar progression keeps the bar arithmetic below easy to follow.
+  const popInG = () => ({ ...defaultSettings(), key: "G", preset: "pop" });
+
+  it("starts on a minor rock progression in A", () => {
+    const { bars } = buildSession(defaultSettings());
+    expect(bars.map((b) => b.chord).slice(0, 3)).toEqual(["Am", "F", "G"]);
+  });
+
   it("plays strum, then arpeggio, then mixed, each twice", () => {
-    const { bars, lines } = buildSession(defaultSettings());
+    const { bars, lines } = buildSession(popInG());
     expect(bars).toHaveLength(24);
     expect(bars.map((b) => b.chord).slice(0, 4)).toEqual(["G", "D", "Em", "C"]);
     expect(bars.slice(0, 8).every((b) => b.technique === "strum")).toBe(true);
@@ -57,7 +65,7 @@ describe("buildSession", () => {
   });
 
   it("skips stages that are off and honours pass counts", () => {
-    const settings = defaultSettings();
+    const settings = popInG();
     settings.stages.strum.passes = 1;
     settings.stages.arpeggio.on = false;
     settings.stages.mixed.passes = 3;
@@ -67,12 +75,11 @@ describe("buildSession", () => {
     expect(bars.at(-1)).toMatchObject({ stage: "mixed", stagePass: 2, pass: 3 });
   });
 
-  it("splits a 12-bar blues into lines of four", () => {
-    const settings = { ...defaultSettings(), key: "A", preset: "blues" };
+  it("holds each chord of a vamp for two bars", () => {
+    const settings = { ...defaultSettings(), key: "A", preset: "soul-vamp" };
     const { bars, lines } = buildSession(settings);
-    expect(bars).toHaveLength(72);
-    expect(lines[0].bars.map((b) => b.chord)).toEqual(["A7", "A7", "A7", "A7"]);
-    expect(lines[0]).toMatchObject({ part: 0, parts: 3 });
+    expect(bars).toHaveLength(24);
+    expect(lines[0].bars.map((b) => b.chord)).toEqual(["Am7", "Am7", "Dm7", "Dm7"]);
   });
 
   it("draws the same random bars every time", () => {
@@ -84,7 +91,7 @@ describe("buildSession", () => {
   });
 
   it("changes voicing each pass when mixing them", () => {
-    const settings = { ...defaultSettings(), style: "mix" };
+    const settings = { ...popInG(), style: "mix" };
     const { bars } = buildSession(settings);
     expect([0, 4, 8].map((i) => bars[i].voicing.style)).toEqual(["open", "barre", "triads"]);
   });

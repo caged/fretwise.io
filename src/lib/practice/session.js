@@ -35,8 +35,8 @@ export const STAGES = [
 
 export function defaultSettings() {
   return {
-    key: "G",
-    preset: "pop",
+    key: "A",
+    preset: "minor-rock",
     style: "open",
     stages: {
       strum: { on: true, pattern: STRUM_PATTERNS[0].id, passes: 2 },
