@@ -2,9 +2,9 @@
   /**
    * One line of legato tab: chord names over the bars, and for the picking
    * variants how a note is played (a pick stroke, or m for the middle
-   * finger) in a row above the staff. Hammer-ons and pull-offs aren't
-   * marked. It shares the look of every practice
-   * tab (tab/*): light strings, no rhythm stems; notes sit where they fall in
+   * finger) in a row above the staff, and slurs on the strings for
+   * hammer-ons and pull-offs (no h or p letters). It shares the look of
+   * every practice tab (tab/*): light strings, no rhythm stems; notes sit where they fall in
    * time, and triplets and sextuplets get a small number under the staff.
    * The bar that is playing is tinted and the note that is sounding turns
    * the accent colour.
@@ -49,6 +49,12 @@
   const sounding = (bar, note) =>
     playhead && bar.index === playhead.bar && playhead.beat >= note.beat && playhead.beat < note.beat + note.dur;
 
+  /** Where a slur into this note starts: the note before, or the bar line if it was in the last bar. */
+  function slurFrom(i, n) {
+    if (n > 0) return noteX(i, bars[i].notes[n - 1].beat);
+    return starts[i] - 6;
+  }
+
   /** The notes of a bar grouped by beat. */
   function beats(bar) {
     return bar.beats.map((_, b) => bar.notes.filter((n) => n.beat >= b - 1e-9 && n.beat < b + 1 - 1e-9));
@@ -84,6 +90,10 @@
       {#each bar.notes as note, n (n)}
         {@const x = noteX(i, note.beat)}
         {@const y = stringY(TOP, note.string)}
+        {#if note.how === "hammer" || note.how === "pull"}
+          {@const x0 = slurFrom(i, n)}
+          <path class="slur" d="M{x0 + 3} {y - 7}Q{(x0 + x) / 2} {y - 15} {x - 3} {y - 7}" />
+        {/if}
         {#if note.how === "finger"}
           <text class="mark mark--finger" x={x} y={MARK_Y}>m</text>
         {:else if note.stroke === "down"}
@@ -131,6 +141,13 @@
   .mark--finger {
     fill: var(--accent-ink);
     font-weight: 600;
+  }
+
+  .slur {
+    fill: none;
+    stroke: var(--ink-muted);
+    stroke-width: 1.1;
+    stroke-linecap: round;
   }
 
   .stroke {
