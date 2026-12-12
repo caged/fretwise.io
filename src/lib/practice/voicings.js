@@ -25,8 +25,6 @@ export const VOICING_STYLES = [
 
 export const STYLE_TITLES = { triads: "Triads", inversions: "Inversions", open: "Open chords", barre: "Barre chords", mix: "Mixed voicings" };
 
-/** Which style "mix" uses on a given pass. */
-const MIX_ORDER = ["open", "barre", "triads"];
 const INVERSION_ORDER = ["root", "first", "second"];
 const INVERSION_LABELS = { root: "root position", first: "1st inversion", second: "2nd inversion" };
 /**
@@ -35,6 +33,19 @@ const INVERSION_LABELS = { root: "root position", first: "1st inversion", second
  */
 export const TRIAD_SETS = ["Strings 3–1", "Strings 4–2", "Strings 5–3", "Strings 6–4"];
 const TOP_SET = TRIAD_SETS[0];
+/**
+ * What "mix" plays, chord by chord: open, a triad high on the neck's top
+ * strings, a barre chord, a triad on the lower strings. Each chord takes the
+ * next slot along, and every pass shifts them one, so a line of tab always
+ * shows each kind and the triads land on two different string sets (which
+ * pair alternates from pass to pass, covering all four).
+ */
+const MIX_SLOTS = [
+  { style: "open" },
+  { style: "triads", sets: [0, 1] },
+  { style: "barre" },
+  { style: "triads", sets: [2, 3] },
+];
 /** Where a run of triads or barre chords starts when nothing came before. */
 const TRIAD_HOME = 5;
 const BARRE_HOME = 3;
@@ -161,39 +172,42 @@ export function triadInversion(name, inversion, set = TOP_SET) {
   return pick ? triadVoicing(name, pick, "inversions", set) : openVoicing(name);
 }
 
-/**
- * The string set triads use on a pass. With "triads" each pass moves down a
- * set; with "mix" only every third pass is triads, and each of those moves on.
- */
-export function triadSetForPass(style, pass) {
-  const turn = style === "mix" ? Math.floor(pass / MIX_ORDER.length) : pass;
-  return TRIAD_SETS[turn % TRIAD_SETS.length];
+/** The string set triads use on a pass: each pass moves down a set. */
+export function triadSetForPass(pass) {
+  return TRIAD_SETS[pass % TRIAD_SETS.length];
 }
 
-/** The concrete style a pass uses: "mix" cycles through open, barre and triads. */
-export function styleForPass(style, pass) {
-  return style === "mix" ? MIX_ORDER[pass % MIX_ORDER.length] : style;
+/**
+ * What the `index`-th distinct chord of a pass plays when mixing voicings.
+ *
+ * @returns {{ style: "open"|"barre"|"triads", set?: string }}
+ */
+export function mixVoicing(index, pass) {
+  const slot = MIX_SLOTS[(index + pass) % MIX_SLOTS.length];
+  return slot.sets ? { style: slot.style, set: TRIAD_SETS[slot.sets[pass % 2]] } : { style: slot.style };
 }
 
 /**
  * Voicings for one pass of a progression, one per bar. Repeated chords keep
- * the same voicing within a pass so the hand isn't moving for nothing.
+ * the same voicing within a pass so the hand isn't moving for nothing. Mixed
+ * voicings change from chord to chord (see MIX_SLOTS).
  *
  * @param {string[]} bars - chord name per bar
  * @param {string} style - a VOICING_STYLES id
  * @param {number} pass - 0-based pass number across the whole session
  */
 export function voicePass(bars, style, pass) {
-  const concrete = styleForPass(style, pass);
   const chosen = new Map();
   let previous = null;
   return bars.map((name) => {
     if (!chosen.has(name)) {
+      const mixed = style === "mix" ? mixVoicing(chosen.size, pass) : null;
+      const concrete = mixed?.style ?? style;
       let v;
       if (concrete === "open") v = openVoicing(name);
       else if (concrete === "barre") v = barreVoicing(name, previous ? lowest(previous.notes) : null);
       else if (concrete === "inversions") v = triadInversion(name, INVERSION_ORDER[pass % 3]);
-      else v = nearestTriad(name, previous?.notes, triadSetForPass(style, pass));
+      else v = nearestTriad(name, previous?.notes, mixed?.set ?? triadSetForPass(pass));
       chosen.set(name, v);
     }
     previous = chosen.get(name);
