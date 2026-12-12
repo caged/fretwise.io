@@ -232,8 +232,9 @@
     display: flex;
     flex-direction: column;
     min-height: 100vh;
-    background: var(--surface-subtle);
-    --tab-ground: var(--surface-subtle);
+    /* Halfway between the subtle gray and white. */
+    --tab-ground: color-mix(in srgb, var(--surface-subtle) 50%, var(--surface));
+    background: var(--tab-ground);
   }
 
   .stage-scroll {
