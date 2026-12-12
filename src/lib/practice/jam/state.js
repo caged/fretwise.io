@@ -12,10 +12,10 @@ import { VOICING_STYLES } from "../voicings.js";
 import { STAGES, STRUM_PATTERNS, ARPEGGIO_PATTERNS } from "../session.js";
 
 export const PLAY_MODES = [
-  { id: "routine", title: "Strum, arpeggio, mixed" },
+  { id: "routine", title: "Full routine" },
   { id: "strum", title: "Strum" },
   { id: "arpeggio", title: "Arpeggio" },
-  { id: "mixed", title: "Mixed" },
+  { id: "mixed", title: "Strum + arpeggio" },
 ];
 
 /** Passes of each stage when the whole routine plays. */
