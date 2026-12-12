@@ -15,7 +15,7 @@ import { Key, Note, Progression, Scale } from "tonal";
  * numeral plays in each bar (one bar each when left out).
  */
 export const PRESETS = [
-  { id: "minor-rock", genre: "rock", title: "i–♭VI–♭VII", mode: "minor", blurb: "Minor rock anthem", numerals: ["Im", "bVI", "bVII"] },
+  { id: "minor-rock", genre: "rock", title: "i–♭VI–♭VII", mode: "minor", blurb: "Minor rock anthem", numerals: ["Im", "bVI", "bVII"], bars: [0, 1, 2, 2] },
   { id: "andalusian", genre: "rock", title: "i–♭VII–♭VI–V", mode: "minor", blurb: "Descending minor", numerals: ["Im", "bVII", "bVI", "V"] },
   { id: "three-chord", genre: "rock", title: "I–IV–V", mode: "major", blurb: "Three-chord rock", numerals: ["I", "IV", "V"], bars: [0, 1, 2, 2] },
   {
@@ -26,6 +26,7 @@ export const PRESETS = [
     scale: "mixolydian",
     blurb: "Mixolydian rock",
     numerals: ["I", "bVII", "IV"],
+    bars: [0, 1, 2, 2],
   },
   { id: "minor-pop", genre: "pop", title: "i–♭VI–♭III–♭VII", mode: "minor", blurb: "Minor pop", numerals: ["Im", "bVI", "bIII", "bVII"] },
   { id: "minor-ballad", genre: "pop", title: "i–iv–♭VII–♭III", mode: "minor", blurb: "Minor ballad", numerals: ["Im", "IVm", "bVII", "bIII"] },

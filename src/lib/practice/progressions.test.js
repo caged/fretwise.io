@@ -42,8 +42,10 @@ describe("progressions", () => {
     expect(progressionBars("A", presetById("minor-blues"))).toHaveLength(12);
   });
 
-  it("holds the V of I–IV–V for a second bar before it comes home", () => {
+  it("holds the last chord of the three-chord rock presets for a second bar", () => {
     expect(progressionBars("A", presetById("three-chord"))).toEqual(["A", "D", "E", "E"]);
+    expect(progressionBars("A", presetById("minor-rock"))).toEqual(["Am", "F", "G", "G"]);
+    expect(progressionBars("A", presetById("mixolydian"))).toEqual(["A", "G", "D", "D"]);
   });
 
   it("gives one bar per chord otherwise", () => {
