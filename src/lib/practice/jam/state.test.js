@@ -53,7 +53,7 @@ describe("toParams", () => {
   });
 
   it("round-trips through fromParams", () => {
-    const state = { ...DEFAULTS, key: "F#", preset: "neo-soul", play: "arpeggio", arpeggio: "up", bpm: 120 };
+    const state = { ...DEFAULTS, key: "F#", preset: "minor-blues", play: "arpeggio", arpeggio: "up", bpm: 120 };
     expect(fromParams(new URLSearchParams(toParams(state).toString()))).toEqual(state);
   });
 });

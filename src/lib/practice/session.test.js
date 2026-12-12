@@ -76,7 +76,7 @@ describe("buildSession", () => {
   });
 
   it("holds each chord of a vamp for two bars", () => {
-    const settings = { ...defaultSettings(), key: "A", preset: "soul-vamp" };
+    const settings = { ...defaultSettings(), key: "A", preset: "minor-vamp" };
     const { bars, lines } = buildSession(settings);
     expect(bars).toHaveLength(24);
     expect(lines[0].bars.map((b) => b.chord)).toEqual(["Am7", "Am7", "Dm7", "Dm7"]);
