@@ -4,7 +4,8 @@
    * the moment the page opens (random, unless the link names them), every
    * setting lives in the top bar, and the URL always links back to this setup.
    */
-  import { getContext, onMount } from "svelte";
+  import { getContext, onMount, untrack } from "svelte";
+  import { cubicOut } from "svelte/easing";
   import { afterNavigate, replaceState } from "$app/navigation";
   import { emitNoteOn } from "$lib/noteEvents.js";
   import { buildSession } from "$lib/practice/session.js";
@@ -25,6 +26,7 @@
     sessionSettings,
     clampBpm,
   } from "$lib/practice/jam/state.js";
+  import { rowTracker } from "$lib/practice/jam/rows.js";
 
   const { player } = getContext("app");
 
@@ -45,11 +47,9 @@
   const lineIndex = $derived(
     Math.max(0, session.lines.findIndex((line) => line.bars.some((b) => b.index === current?.index))),
   );
-  const shown = $derived(
-    Array.from({ length: Math.min(LINES_SHOWN, session.lines.length) }, (_, k) => {
-      return session.lines[(lineIndex + k) % session.lines.length];
-    }),
-  );
+  const track = rowTracker(LINES_SHOWN);
+  const rows = $derived(track(session, lineIndex));
+  const shown = $derived(rows.map((row) => row.line));
   const beat = $derived(position && playing ? position.beat : -1);
   const playhead = $derived(
     position && !position.countIn ? { bar: position.bar, slots: position.slot + position.progress } : { bar: current?.index ?? 0, slots: 0 },
@@ -111,9 +111,14 @@
   $effect(() => transport?.setTempo(state.bpm));
   $effect(() => transport?.setClick(click));
 
-  // A new key or progression keeps playing; past the end of a shorter session, start over.
+  // Any change in the top bar stops the music and goes back to the first bar.
+  const setup = $derived([state.key, state.preset, state.style, state.play, state.strum, state.arpeggio].join("|"));
+  let lastSetup = null;
   $effect(() => {
-    if (bar >= session.bars.length) bar = 0;
+    const now = setup;
+    if (!ready) return;
+    if (lastSetup !== null && now !== lastSetup) untrack(stop);
+    lastSetup = now;
   });
 
   function toggle() {
@@ -129,6 +134,14 @@
     }
   }
 
+  function stop() {
+    cancelAnimationFrame(frame);
+    transport?.stop();
+    playing = false;
+    position = null;
+    bar = 0;
+  }
+
   function seek(index) {
     bar = index;
     position = null;
@@ -138,10 +151,33 @@
 
   function newProgression() {
     Object.assign(state, reroll(state));
-    // Hand the transport the new bars now: the effect that does it runs
-    // after this, too late for the restart below.
-    transport?.setBars(session.bars);
-    seek(0);
+  }
+
+  const still = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /** The finished line fades and folds away, so the rows under it slide up. */
+  function leave(node) {
+    const style = getComputedStyle(node);
+    const height = parseFloat(style.height);
+    const pad = parseFloat(style.paddingBottom);
+    const opacity = +style.opacity;
+    return {
+      duration: still() ? 0 : 450,
+      easing: cubicOut,
+      css: (t) =>
+        `overflow: hidden; height: ${t * height}px; padding-bottom: ${t * pad}px; opacity: ${t * t * opacity};`,
+    };
+  }
+
+  /** A new line comes up faint from below. */
+  function arrive(node) {
+    const opacity = +getComputedStyle(node).opacity;
+    return {
+      delay: still() ? 0 : 150,
+      duration: still() ? 0 : 450,
+      easing: cubicOut,
+      css: (t) => `opacity: ${t * opacity}; transform: translateY(${(1 - t) * 16}px);`,
+    };
   }
 
   const handleKeys = practiceKeys({
@@ -169,9 +205,14 @@
           <JamPlayer bind:bpm={state.bpm} bind:click {playing} {beat} onplay={toggle} />
         </div>
         <div class="tab">
-          {#each shown as line, k (k)}
-            <TabLine bars={line.bars} playhead={k === 0 ? playhead : null} label="Tab, line {k + 1}" onseek={seek} fit />
-          {/each}
+          <!-- A new key or progression swaps the rows at once; only playing moves them. -->
+          {#key session}
+            {#each rows as row, k (row.key)}
+              <div class="row" class:upcoming={k > 0} in:arrive out:leave>
+                <TabLine bars={row.line.bars} playhead={k === 0 ? playhead : null} label="Tab, line {k + 1}" onseek={seek} fit />
+              </div>
+            {/each}
+          {/key}
         </div>
       </div>
     </div>
@@ -212,7 +253,16 @@
   .tab {
     display: flex;
     flex-direction: column;
-    gap: var(--space-8);
+  }
+
+  /* Spacing is padding, not gap, so a leaving row can fold it away. */
+  .row {
+    padding-bottom: var(--space-8);
+    transition: opacity 450ms ease;
+  }
+
+  .row.upcoming {
+    opacity: 0.4;
   }
 
   .visually-hidden {
