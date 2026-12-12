@@ -2,11 +2,11 @@
   import { getContext, onMount } from "svelte";
   import { ROOTS, ordinal, prettyName } from "$lib/theory.js";
   import { emitNoteOn } from "$lib/noteEvents.js";
-  import Icon from "$lib/practice/Icon.svelte";
-  import PracticeNav from "$lib/practice/PracticeNav.svelte";
+    import PracticeNav from "$lib/practice/PracticeNav.svelte";
   import Segmented from "$lib/ui/Segmented.svelte";
   import ChordDiagram from "$lib/ui/ChordDiagram.svelte";
   import NeckStrip from "$lib/practice/triads/NeckStrip.svelte";
+  import PlayerPanel from "$lib/practice/player/PlayerPanel.svelte";
   import { createTransport } from "$lib/practice/transport.js";
   import { practiceKeys } from "$lib/practice/keys.js";
   import {
@@ -173,7 +173,9 @@
 
   function toggle() {
     if (transport.playing) {
-      transport.stop();
+      // Pause on the bar that's playing; play picks up from there.
+      if (liveBar !== null) picked = liveBar;
+      transport.pause();
       playing = false;
       position = null;
     } else {
@@ -267,50 +269,30 @@
   {/if}
 </section>
 
-<div class="transport" role="group" aria-label="Playback">
-  <div class="transport-main">
-    <button type="button" class="fw-play" aria-label={playing ? "Stop" : "Play"} onclick={toggle}>
-      <Icon name={playing ? "stop" : "play"} size={22} />
-    </button>
-    <div class="where" aria-live="polite">
-      <span class="where-bar">
-        {#if current}{prettyName(current.chord)}{:else}{drill.title}{/if}
-      </span>
-      <span class="fw-muted">
-        {#if playing && position?.countIn}Count-in, beat {position.beat + 1}
-        {:else if current}Bar {barIndex + 1} of {bars.length} · {fretName(current.voicing)}{/if}
-      </span>
-    </div>
-    <div class="beats" aria-hidden="true">
-      {#each Array(4) as _, i (i)}
-        <span class="beat" class:is-on={i === beat} class:is-count={position?.countIn && i === beat}></span>
-      {/each}
-    </div>
-  </div>
-
-  <div class="tempo" role="group" aria-label="Tempo">
-    <button
-      type="button"
-      class="cs-btn cs-btn--secondary step"
-      aria-label="Slower by {STEP} BPM"
-      onclick={stepDown}
-      disabled={bpm <= MIN_BPM}>−{STEP}</button>
-    <div class="bpm" aria-live="polite">
-      <span class="bpm-value">{bpm}</span>
-      <span class="fw-muted">BPM</span>
-    </div>
-    <button
-      type="button"
-      class="cs-btn cs-btn--secondary step"
-      aria-label="Faster by {STEP} BPM"
-      onclick={stepUp}
-      disabled={bpm >= MAX_BPM}>+{STEP}</button>
-  </div>
-
-  <div class="toggles">
-    <button type="button" class="fw-toggle" aria-pressed={click} onclick={() => (click = !click)}><Icon name="metronome" /> Click</button>
-    <button type="button" class="fw-toggle" aria-pressed={countIn} onclick={() => (countIn = !countIn)}><Icon name="timer" /> Count-in</button>
-  </div>
+<div class="transport">
+  <PlayerPanel
+    bind:bpm={() => bpm, setTempo}
+    bind:click
+    bind:countInOn={countIn}
+    {playing}
+    beat={playing ? beat : -1}
+    countIn={Boolean(playing && position?.countIn)}
+    step={STEP}
+    min={MIN_BPM}
+    max={MAX_BPM}
+    onplay={toggle}>
+    {#snippet status()}
+      <div class="where" aria-live="polite">
+        <span class="where-bar">
+          {#if current}{prettyName(current.chord)}{:else}{drill.title}{/if}
+        </span>
+        <span class="fw-muted">
+          {#if playing && position?.countIn}Count-in, beat {position.beat + 1}
+          {:else if current}Bar {barIndex + 1} of {bars.length} · {fretName(current.voicing)}{/if}
+        </span>
+      </div>
+    {/snippet}
+  </PlayerPanel>
 </div>
 
 <div class="ladder">
@@ -318,7 +300,7 @@
   {#if bpm !== drill.startBpm}
     <button type="button" class="cs-btn cs-btn--link" onclick={restart}>Back to {drill.startBpm} BPM</button>
   {/if}
-  <span class="fw-muted keys">Space plays and stops · + and − change the tempo</span>
+  <span class="fw-muted keys">Space plays and pauses · + and − change the tempo</span>
 </div>
 
 {#if current}
@@ -504,15 +486,7 @@
   }
 
   .transport {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4) var(--space-8);
     margin-top: var(--space-8);
-    padding: var(--space-4) var(--space-6);
-    border-radius: var(--radius-lg);
-    background: var(--surface-subtle);
   }
 
   @media (min-width: 768px) {
@@ -521,15 +495,6 @@
       top: 0;
       z-index: 2;
     }
-  }
-
-  .transport-main,
-  .tempo,
-  .toggles {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    flex-wrap: wrap;
   }
 
   .where {
@@ -544,48 +509,6 @@
     line-height: 24px;
     font-weight: 600;
     color: var(--ink);
-  }
-
-  .beats {
-    display: flex;
-    gap: 10px;
-  }
-
-  .beat {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--line-strong);
-  }
-
-  .beat.is-on {
-    background: var(--accent);
-    box-shadow: 0 0 0 4px var(--accent-soft);
-  }
-
-  .beat.is-count {
-    background: var(--ink);
-    box-shadow: 0 0 0 4px var(--line);
-  }
-
-  .step {
-    min-width: 64px;
-  }
-
-  .bpm {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    min-width: 76px;
-  }
-
-  .bpm-value {
-    font-family: var(--font-display);
-    font-size: 32px;
-    line-height: 34px;
-    font-weight: 600;
-    color: var(--ink);
-    font-variant-numeric: tabular-nums;
   }
 
   .ladder {

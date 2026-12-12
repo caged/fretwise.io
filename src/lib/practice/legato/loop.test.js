@@ -95,6 +95,42 @@ describe("createLoop", () => {
     expect(loop.position().beat).toBeCloseTo(1.5, 1);
   });
 
+  it("pauses on a bar and picks up there after the count-in", () => {
+    const { audio, log, loop } = make();
+    loop.setCountIn(false);
+    loop.setTempo(60);
+    loop.play();
+    run(loop, audio, 5.6);
+    loop.pause();
+    expect(loop.playing).toBe(false);
+    loop.setCountIn(true);
+    const from = log.length;
+    loop.play();
+    for (let t = 5.6; t <= 12; t += 0.025) {
+      audio.now = t;
+      loop.tick();
+    }
+    const after = log.slice(from);
+    const clicks = after.filter((e) => e.type === "click");
+    const firstNote = after.find((e) => e.type === "note");
+    expect(clicks.length).toBeGreaterThanOrEqual(4);
+    expect(firstNote.when).toBeGreaterThan(clicks[3].when);
+    expect(firstNote.midi).toBe(session.bars[1].notes[0].midi);
+  });
+
+  it("goes back to the first bar on stop", () => {
+    const { audio, log, loop } = make();
+    loop.setCountIn(false);
+    loop.setTempo(60);
+    loop.play();
+    run(loop, audio, 5.6);
+    loop.stop();
+    const from = log.length;
+    loop.play();
+    loop.tick();
+    expect(log.slice(from).find((e) => e.type === "note").midi).toBe(session.bars[0].notes[0].midi);
+  });
+
   it("leaves the band out when the backing is off", () => {
     const { audio, log, loop } = make();
     loop.setBacking(false);

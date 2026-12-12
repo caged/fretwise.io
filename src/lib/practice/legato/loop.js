@@ -75,6 +75,8 @@ export function createLoop({
   /** Bar starts already scheduled, for the playhead: { when, bar, bpm }. */
   let starts = [];
   let round = 0;
+  /** The bar play() starts on: 0, or where pause() left off. */
+  let startBar = 0;
   /** When the last bar of a finished run ends, or null while it carries on. */
   let endAt = null;
 
@@ -98,7 +100,7 @@ export function createLoop({
     next = 0;
     events = index < 0 ? COUNT_IN : barEvents(bars[index], { click: clickOn, backing: backingOn, bpm: barBpm });
     starts.push({ when, bar: index, bpm: barBpm });
-    prepare(index < 0 ? 0 : (index + 1) % bars.length);
+    prepare(index < 0 ? startBar : (index + 1) % bars.length);
   }
 
   function schedule(event, when) {
@@ -135,7 +137,7 @@ export function createLoop({
       if (next >= events.length) {
         const end = barStart + BEATS * beatSeconds;
         if (end >= horizon) break;
-        const following = (barIndex + 1) % bars.length;
+        const following = barIndex < 0 ? startBar : (barIndex + 1) % bars.length;
         if (following === 0 && barIndex >= 0 && onRound(++round) === false) {
           endAt = end;
           break;
@@ -162,22 +164,34 @@ export function createLoop({
     leadRef?.stop();
   }
 
-  function play() {
+  /** Start at `bar` (where pause() left off, unless told), after the count-in if it's on. */
+  function play(bar = startBar) {
     halt();
     if (!bars.length) return;
+    startBar = Math.max(0, Math.min(bar, bars.length - 1));
     starts = [];
     round = 0;
     endAt = null;
-    prepare(0);
-    enterBar(countIn ? -1 : 0, audio.time() + LEAD_IN);
+    prepare(startBar);
+    enterBar(countIn ? -1 : startBar, audio.time() + LEAD_IN);
     playing = true;
     tick();
     timer = setTimer(tick, INTERVAL);
   }
 
+  /** Stop where we are; play() picks up at the start of this bar. */
+  function pause() {
+    const at = position();
+    halt();
+    starts = [];
+    if (at && !at.countIn) startBar = at.bar;
+  }
+
+  /** Stop and go back to the first bar. */
   function stop() {
     halt();
     starts = [];
+    startBar = 0;
   }
 
   /**
@@ -195,6 +209,7 @@ export function createLoop({
 
   return {
     play,
+    pause,
     stop,
     tick,
     position,
@@ -204,6 +219,7 @@ export function createLoop({
     setBars(value) {
       const restart = playing;
       bars = value;
+      startBar = 0;
       if (restart) play();
     },
     setTempo(value) {

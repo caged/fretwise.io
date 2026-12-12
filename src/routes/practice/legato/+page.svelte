@@ -1,10 +1,10 @@
 <script>
   import { getContext, onMount, tick } from "svelte";
   import { ROOTS, ordinal, prettyName } from "$lib/theory.js";
-  import Icon from "$lib/practice/Icon.svelte";
-  import PracticeNav from "$lib/practice/PracticeNav.svelte";
+    import PracticeNav from "$lib/practice/PracticeNav.svelte";
   import Segmented from "$lib/ui/Segmented.svelte";
   import LegatoTab from "$lib/practice/legato/LegatoTab.svelte";
+  import PlayerPanel from "$lib/practice/player/PlayerPanel.svelte";
   import { createLoop } from "$lib/practice/legato/loop.js";
   import { practiceKeys } from "$lib/practice/keys.js";
   import {
@@ -151,7 +151,7 @@
 
   function toggle() {
     if (loop.playing) {
-      loop.stop();
+      loop.pause();
       playing = false;
       position = null;
     } else {
@@ -244,42 +244,33 @@
   </p>
 </section>
 
-<div class="transport" role="group" aria-label="Playback">
-  <div class="transport-main">
-    <button type="button" class="fw-play" aria-label={playing ? "Stop" : "Play"} onclick={toggle}>
-      <Icon name={playing ? "stop" : "play"} size={22} />
-    </button>
-    <div class="where" aria-live="polite">
-      <span class="where-bar">
+<div class="transport">
+  <PlayerPanel
+    bind:bpm={() => bpm, setTempo}
+    bind:click
+    bind:countInOn={countIn}
+    {playing}
+    {beat}
+    countIn={Boolean(position?.countIn)}
+    step={STEP}
+    min={MIN_BPM}
+    max={MAX_BPM}
+    hint={pendingTempo ? "next bar" : ""}
+    onplay={toggle}>
+    {#snippet status()}
+      <span class="where-bar" aria-live="polite">
         {#if currentBar}
           Pattern {currentBar.pattern + 1}{#if currentBar.reps > 1}<span class="rep"> · {currentBar.rep + 1} of {currentBar.reps}</span>{/if}
         {:else if position?.countIn}Count-in{:else}{workout.title}{/if}
       </span>
-    </div>
-    <div class="beats" aria-hidden="true">
-      {#each Array(4) as _, i (i)}
-        <span class="beat" class:is-on={i === beat} class:is-count={position?.countIn && i === beat}></span>
-      {/each}
-    </div>
-  </div>
-
-  <div class="tempo" role="group" aria-label="Tempo">
-    <button type="button" class="cs-btn cs-btn--secondary step" aria-label="Slower by {STEP} BPM" onclick={stepDown} disabled={bpm <= MIN_BPM}>−{STEP}</button>
-    <div class="bpm" aria-live="polite">
-      <span class="bpm-value">{bpm}</span>
-      <span class="fw-muted">BPM{#if pendingTempo} · next bar{/if}</span>
-    </div>
-    <button type="button" class="cs-btn cs-btn--secondary step" aria-label="Faster by {STEP} BPM" onclick={stepUp} disabled={bpm >= MAX_BPM}>+{STEP}</button>
-  </div>
-
-  <div class="toggles">
-    <label class="mix-label">
-      <span class="fw-muted">Backing</span>
-      <input class="fw-range mix" type="range" min="0" max="0.6" step="0.05" aria-label="Backing volume" bind:value={mix} />
-    </label>
-    <button type="button" class="fw-toggle" aria-pressed={click} onclick={() => (click = !click)}><Icon name="metronome" /> Click</button>
-    <button type="button" class="fw-toggle" aria-pressed={countIn} onclick={() => (countIn = !countIn)}><Icon name="timer" /> Count-in</button>
-  </div>
+    {/snippet}
+    {#snippet extra()}
+      <label class="mix-label">
+        <span class="fw-muted">Backing</span>
+        <input class="fw-range mix" type="range" min="0" max="0.6" step="0.05" aria-label="Backing volume" bind:value={mix} />
+      </label>
+    {/snippet}
+  </PlayerPanel>
 </div>
 
 <div class="ladder">
@@ -287,7 +278,7 @@
   {#if bpm !== LADDER.start}
     <button type="button" class="cs-btn cs-btn--link" onclick={restart}>Back to {LADDER.start} BPM</button>
   {/if}
-  <span class="fw-muted keys">Space plays and stops · + and − change the tempo</span>
+  <span class="fw-muted keys">Space plays and pauses · + and − change the tempo</span>
 </div>
 
 <div class="body">
@@ -412,15 +403,7 @@
   }
 
   .transport {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4) var(--space-8);
     margin-top: var(--space-8);
-    padding: var(--space-4) var(--space-6);
-    border-radius: var(--radius-lg);
-    background: var(--surface-subtle);
   }
 
   @media (min-width: 768px) {
@@ -431,53 +414,12 @@
     }
   }
 
-  .transport-main,
-  .tempo,
-  .toggles {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    flex-wrap: wrap;
-  }
-
-  .where {
-    display: flex;
-    flex-direction: column;
-    min-width: 170px;
-  }
-
   .where-bar {
     font-family: var(--font-display);
     font-size: 20px;
     line-height: 24px;
     font-weight: 600;
     color: var(--ink);
-  }
-
-  .beats {
-    display: flex;
-    gap: 10px;
-  }
-
-  .beat {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--line-strong);
-  }
-
-  .beat.is-on {
-    background: var(--accent);
-    box-shadow: 0 0 0 4px var(--accent-soft);
-  }
-
-  .beat.is-count {
-    background: var(--ink);
-    box-shadow: 0 0 0 4px var(--line);
-  }
-
-  .step {
-    min-width: 64px;
   }
 
   .mix {
@@ -489,22 +431,6 @@
     align-items: center;
     gap: var(--space-2);
     font-size: 14px;
-  }
-
-  .bpm {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    min-width: 76px;
-  }
-
-  .bpm-value {
-    font-family: var(--font-display);
-    font-size: 32px;
-    line-height: 34px;
-    font-weight: 600;
-    color: var(--ink);
-    font-variant-numeric: tabular-nums;
   }
 
   .ladder {
