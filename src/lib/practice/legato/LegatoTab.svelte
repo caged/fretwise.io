@@ -17,14 +17,18 @@
   import { prettyName } from "../../theory.js";
   import { PAD, beatWidth, barLayout, barWidth } from "./layout.js";
   import { LEFT } from "../tab/staff.js";
-  import { FOOT, stringY, bottomOf } from "../tab/staff.js";
+  import { FOOT, GAP, stringY, bottomOf } from "../tab/staff.js";
   import TabStaff from "../tab/TabStaff.svelte";
   import TabFret from "../tab/TabFret.svelte";
   import TabChord from "../tab/TabChord.svelte";
   import TabNow from "../tab/TabNow.svelte";
   import TabPlayhead from "../tab/TabPlayhead.svelte";
 
-  let { bars = [], playhead = null, label = "Tab" } = $props();
+  /**
+   * `reps` over 1 draws repeat bar lines with "×3" over the end; `rep` is
+   * the pass playing now (0-based, or -1), shown as "2 of 3" instead.
+   */
+  let { bars = [], playhead = null, label = "Tab", reps = 1, rep = -1 } = $props();
 
   const MARK_Y = 40;
   /** Pick strokes and m need a row over the staff; plain legato lines sit like the jam tab. */
@@ -35,7 +39,11 @@
   const HEIGHT = $derived(TUPLET_Y + FOOT - 6);
 
   const starts = $derived(bars.reduce((xs, bar, i) => [...xs, (xs[i] ?? LEFT) + barWidth(bar)], [LEFT]));
-  const right = $derived(starts.at(-1));
+  /** Room for the repeat dots before the closing bar line. */
+  const repeated = $derived(reps > 1);
+  const right = $derived(starts.at(-1) + (repeated ? 10 : 0));
+  const barlines = $derived([...starts.slice(0, -1), right]);
+  const middle = $derived([TOP + GAP * 1.5, TOP + GAP * 3.5]);
   const width = $derived(right + 4);
 
   const layouts = $derived(bars.map(barLayout));
@@ -79,7 +87,18 @@
       <TabNow x={starts[local]} width={barWidth(bars[local])} height={HEIGHT} />
     {/if}
 
-    <TabStaff top={TOP} {right} barlines={starts} />
+    <TabStaff top={TOP} {right} barlines={barlines} />
+
+    {#if repeated}
+      <line class="repeat-thick" x1={LEFT + 1.5} y1={TOP} x2={LEFT + 1.5} y2={bottomOf(TOP)} />
+      <line class="repeat-thick" x1={right - 1.5} y1={TOP} x2={right - 1.5} y2={bottomOf(TOP)} />
+      <line class="repeat-thin" x1={right - 6} y1={TOP} x2={right - 6} y2={bottomOf(TOP)} />
+      {#each middle as y (y)}
+        <circle class="repeat-dot" cx={LEFT + 9} cy={y} r="1.8" />
+        <circle class="repeat-dot" cx={right - 11} cy={y} r="1.8" />
+      {/each}
+      <text class="repeat-count" class:is-now={rep >= 0} x={right} y={CHORD_Y}>{rep >= 0 ? `${rep + 1} of ${reps}` : `×${reps}`}</text>
+    {/if}
 
     {#each bars as bar, i (bar.index)}
       {@const chordChanged = i === 0 || bars[i - 1].chord !== bar.chord}
@@ -148,6 +167,32 @@
     stroke: var(--ink-muted);
     stroke-width: 1.1;
     stroke-linecap: round;
+  }
+
+  .repeat-thick {
+    stroke: var(--line-control);
+    stroke-width: 2.5;
+  }
+
+  .repeat-thin {
+    stroke: var(--line-control);
+    stroke-width: 1;
+  }
+
+  .repeat-dot {
+    fill: var(--ink-muted);
+  }
+
+  .repeat-count {
+    fill: var(--ink-muted);
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+    text-anchor: end;
+  }
+
+  .repeat-count.is-now {
+    fill: var(--accent-ink);
   }
 
   .stroke {

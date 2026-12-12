@@ -243,12 +243,11 @@
       <section class="tab" aria-label="Tab" bind:this={tabEl}>
         {#each built.patterns as pattern, i (pattern.number)}
           <div class="line" class:is-now={i === lineIndex} data-line={i}>
-            <h2 class="line-title">
-              Pattern {pattern.number}
-              <span class="fw-muted">{pattern.title}{#if i === lineIndex && currentBar.reps > 1}{` · ${currentBar.rep + 1} of ${currentBar.reps}`}{/if}</span>
-            </h2>
+            <h2 class="line-title">Pattern {pattern.number}</h2>
             <LegatoTab
               bars={pattern.bars}
+              reps={pattern.reps}
+              rep={i === lineIndex ? currentBar.rep : -1}
               playhead={i === lineIndex && position ? { bar: currentBar.tabIndex, beat: position.beat } : null}
               label={lineLabel(pattern)} />
           </div>
@@ -387,11 +386,6 @@
     font-size: 15px;
     font-weight: 600;
     color: var(--ink);
-  }
-
-  .line-title .fw-muted {
-    font-family: var(--font-body);
-    font-weight: 400;
   }
 
   .line.is-now .line-title {
