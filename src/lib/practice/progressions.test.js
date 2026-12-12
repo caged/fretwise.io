@@ -42,6 +42,10 @@ describe("progressions", () => {
     expect(progressionBars("A", presetById("minor-blues"))).toHaveLength(12);
   });
 
+  it("holds the V of I–IV–V for a second bar before it comes home", () => {
+    expect(progressionBars("A", presetById("three-chord"))).toEqual(["A", "D", "E", "E"]);
+  });
+
   it("gives one bar per chord otherwise", () => {
     expect(progressionBars("C", presetById("minor-pop"))).toEqual(["Cm", "Ab", "Eb", "Bb"]);
   });
