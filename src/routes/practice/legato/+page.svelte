@@ -24,26 +24,20 @@
   const MIN_BPM = 20;
   const MAX_BPM = 240;
   const STEP = LADDER.step;
-  const TOP = LADDER.top;
 
   let workoutId = $state(WORKOUTS[0].id);
   let tonic = $state("A");
   let scale = $state("minor");
   let technique = $state("legato");
-  /** Step up 10 BPM by itself after every round, to the top tempo. */
-  let climb = $state(true);
-  let backing = $state(true);
   /** Backing band level, 0–0.6. */
   let mix = $state(0.3);
   let click = $state(false);
   let countIn = $state(true);
-  /** Tempo per workout and technique: { "ladder:legato": { bpm } } */
+  /** Tempo per workout and technique: { "workout:legato": { bpm } } */
   let tempos = $state({});
 
   let playing = $state(false);
   let position = $state(null);
-  /** The tempo a climb finished at, until the next play. */
-  let finishedAt = $state(null);
   let loaded = $state(false);
 
   const workout = $derived(workoutById(workoutId));
@@ -75,8 +69,6 @@
       if (ROOTS.includes(saved.tonic)) tonic = saved.tonic;
       if (SCALES.some((s) => s.id === saved.scale)) scale = saved.scale;
       if (TECHNIQUES.some((t) => t.id === saved.technique)) technique = saved.technique;
-      if (typeof saved.climb === "boolean") climb = saved.climb;
-      if (typeof saved.backing === "boolean") backing = saved.backing;
       if (typeof saved.click === "boolean") click = saved.click;
       if (Number.isFinite(saved.mix)) mix = Math.max(0, Math.min(0.6, saved.mix));
       if (saved.workouts && typeof saved.workouts === "object") tempos = saved.workouts;
@@ -88,7 +80,7 @@
 
   $effect(() => {
     // Tempos are saved under `workouts`, so ones from the older exercises don't carry over.
-    const data = { workoutId, tonic, scale, technique, climb, backing, click, mix, workouts: tempos };
+    const data = { workoutId, tonic, scale, technique, click, mix, workouts: tempos };
     if (!loaded) return;
     try {
       localStorage.setItem(STORE, JSON.stringify(data));
@@ -122,19 +114,6 @@
     frame = requestAnimationFrame(step);
   }
 
-  /** After every round of both patterns: climb a step, or finish at the top. */
-  function nextRound() {
-    if (!climb) return true;
-    if (bpm >= TOP) {
-      finishedAt = bpm;
-      return false;
-    }
-    const next = Math.min(TOP, bpm + STEP);
-    setTempo(next);
-    loop.setTempo(next);
-    return true;
-  }
-
   onMount(() => {
     loop = createLoop({
       audio: {
@@ -145,11 +124,6 @@
         stop: () => player.stop(),
         band: () => player.band(),
         lead: () => player.lead(),
-      },
-      onRound: nextRound,
-      onEnd: () => {
-        playing = false;
-        position = null;
       },
     });
     loop.setBars(built.bars);
@@ -162,7 +136,6 @@
 
   $effect(() => loop?.setTempo(bpm));
   $effect(() => loop?.setClick(click));
-  $effect(() => loop?.setBacking(backing));
   $effect(() => loop?.setCountIn(countIn));
   // The band's level; only once something has played, so the page doesn't start audio on its own.
   $effect(() => {
@@ -182,7 +155,6 @@
       playing = false;
       position = null;
     } else {
-      finishedAt = null;
       loop.play();
       playing = true;
       follow();
@@ -223,8 +195,8 @@
 <section class="hero">
   <h1 class="fw-display">Legato</h1>
   <p class="fw-lead">
-    Pattern 1 three times, then Pattern 2 once, over a backing band. Then 10 BPM faster, from {LADDER.start} up to
-    {TOP}. Works in any key.
+    Pattern 1 three times, then Pattern 2 once, over a backing band. Step up 10 BPM once it's smooth.
+    Works in any key.
   </p>
 </section>
 
@@ -283,9 +255,6 @@
           Pattern {currentBar.pattern + 1}{#if currentBar.reps > 1}<span class="rep"> · {currentBar.rep + 1} of {currentBar.reps}</span>{/if}
         {:else if position?.countIn}Count-in{:else}{workout.title}{/if}
       </span>
-      {#if finishedAt && !playing}
-        <span class="fw-muted">Done at {finishedAt} BPM</span>
-      {/if}
     </div>
     <div class="beats" aria-hidden="true">
       {#each Array(4) as _, i (i)}
@@ -304,17 +273,10 @@
   </div>
 
   <div class="toggles">
-    <button type="button" class="fw-toggle" aria-pressed={climb} onclick={() => (climb = !climb)}><Icon name="plus" /> Climb to {TOP}</button>
-    <button type="button" class="fw-toggle" aria-pressed={backing} onclick={() => (backing = !backing)}><Icon name="loop" /> Backing</button>
-    <input
-      class="fw-range mix"
-      type="range"
-      min="0"
-      max="0.6"
-      step="0.05"
-      aria-label="Backing volume"
-      disabled={!backing}
-      bind:value={mix} />
+    <label class="mix-label">
+      <span class="fw-muted">Backing</span>
+      <input class="fw-range mix" type="range" min="0" max="0.6" step="0.05" aria-label="Backing volume" bind:value={mix} />
+    </label>
     <button type="button" class="fw-toggle" aria-pressed={click} onclick={() => (click = !click)}><Icon name="metronome" /> Click</button>
     <button type="button" class="fw-toggle" aria-pressed={countIn} onclick={() => (countIn = !countIn)}><Icon name="timer" /> Count-in</button>
   </div>
@@ -520,6 +482,13 @@
 
   .mix {
     width: 80px;
+  }
+
+  .mix-label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: 14px;
   }
 
   .bpm {
