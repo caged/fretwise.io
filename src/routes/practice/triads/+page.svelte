@@ -2,8 +2,8 @@
   import { getContext, onMount } from "svelte";
   import { ROOTS, ordinal, prettyName } from "$lib/theory.js";
   import { emitNoteOn } from "$lib/noteEvents.js";
-    import PracticeNav from "$lib/practice/PracticeNav.svelte";
-  import Segmented from "$lib/ui/Segmented.svelte";
+    import TopBar from "$lib/practice/TopBar.svelte";
+  import Picker from "$lib/practice/jam/Picker.svelte";
   import ChordDiagram from "$lib/ui/ChordDiagram.svelte";
   import NeckStrip from "$lib/practice/triads/NeckStrip.svelte";
   import PlayerPanel from "$lib/practice/player/PlayerPanel.svelte";
@@ -68,10 +68,15 @@
     }));
   });
 
-  const qualityOptions = QUALITIES.map((q) => ({ value: q.id, label: q.short ?? q.title }));
-  const setOptions = STRING_SETS.map((s) => ({ value: s.id, label: s.short }));
-  const inversionOptions = INVERSIONS.map((i) => ({ value: i.id, label: INVERSION_SHORT[i.id] }));
-  const soundOptions = SOUNDS.map((s) => ({ value: s.id, label: s.title }));
+  // ---- the top bar's pickers ----
+
+  const group = (options, selected, onselect) => [{ options, selected, onselect }];
+  const drillGroups = $derived(group(DRILLS.map((d) => ({ id: d.id, title: d.title, sub: d.blurb })), drillId, (id) => (drillId = id)));
+  const rootGroups = $derived(group(ROOTS.map((r) => ({ id: r, title: prettyName(r) })), root, (id) => (root = id)));
+  const qualityGroups = $derived(group(QUALITIES.map((q) => ({ id: q.id, title: q.title })), quality, (id) => (quality = id)));
+  const setGroups = $derived(group(STRING_SETS.map((x) => ({ id: x.id, title: x.short, sub: x.names })), set, (id) => (set = id)));
+  const inversionGroups = $derived(group(INVERSIONS.map((i) => ({ id: i.id, title: i.title })), inversion, (id) => (inversion = id)));
+  const soundGroups = $derived(group(SOUNDS.map((x) => ({ id: x.id, title: x.title })), sound, (id) => (sound = id)));
 
   /** Root-position diminished doesn't fit on the low strings, so drills fall back to an inversion that does. */
   const usedInversion = $derived(
@@ -82,7 +87,6 @@
 
   const shapeName = (v) => `${INVERSION_SHORT[v.inversion]}, strings ${STRING_SETS.find((s) => s.id === v.set).short}`;
   const fretName = (v) => `${ordinal(v.low)} fret`;
-
 
   // ---- remembering where you got to ----
 
@@ -120,7 +124,6 @@
 
   const stepUp = () => setTempo(bpm + STEP);
   const stepDown = () => setTempo(bpm - STEP);
-  const restart = () => setTempo(drill.startBpm);
 
   // ---- playback ----
 
@@ -200,76 +203,40 @@
 </script>
 
 <svelte:head>
-  <title>Triad shapes practice · Fretwise</title>
+  <title>Triad shapes · Fretwise</title>
 </svelte:head>
 
 <svelte:window onkeydown={handleKeys} />
 
-<PracticeNav />
-
-<section class="hero">
-  <h1 class="fw-display">Triad shapes</h1>
-  <p class="fw-lead">
-    Twelve shapes cover every triad: three inversions on each of four string sets. Learn one, then move it around the
-    neck in time.
-  </p>
-</section>
-
-<section class="pick" aria-labelledby="exercise-title">
-  <h2 id="exercise-title">Exercise</h2>
-  <div class="drills">
-    {#each DRILLS as option (option.id)}
-      <button type="button" class="fw-option" aria-pressed={drillId === option.id} onclick={() => (drillId = option.id)}>
-        <span class="option-head">
-          <span class="option-title">{option.title}</span>
-        </span>
-        <span class="fw-tag">{option.tag}</span>
-        <span class="fw-muted">{option.blurb}</span>
-      </button>
-    {/each}
-  </div>
-</section>
-
-<section class="settings" aria-label="Chord and shape">
-  <div class="fw-field">
-    <label for="triad-root">{drillId === "around" || drillId === "nearest" ? "Start on" : "Root"}</label>
-    <select id="triad-root" class="fw-select" bind:value={root}>
-      {#each ROOTS as option (option)}
-        <option value={option}>{prettyName(option)}</option>
-      {/each}
-    </select>
-  </div>
+<div class="page">
+<TopBar>
+  <Picker label="Exercise" value={drill.title} groups={drillGroups} />
+  <Picker label={drillId === "around" || drillId === "nearest" ? "Start on" : "Root"} value={prettyName(root)} groups={rootGroups} />
   {#if uses.has("quality")}
-    <div class="setting">
-      <span class="fw-label">Quality</span>
-      <Segmented options={qualityOptions} bind:value={quality} label="Quality" />
-    </div>
+    <Picker label="Quality" value={QUALITIES.find((q) => q.id === quality).title} groups={qualityGroups} />
   {/if}
   {#if uses.has("set")}
-    <div class="setting">
-      <span class="fw-label">Strings</span>
-      <Segmented options={setOptions} bind:value={set} label="String set" />
-    </div>
+    <Picker label="Strings" value={STRING_SETS.find((x) => x.id === set).short} groups={setGroups} />
   {/if}
   {#if uses.has("inversion")}
-    <div class="setting">
-      <span class="fw-label">{drillId === "nearest" ? "First shape" : "Inversion"}</span>
-      <Segmented options={inversionOptions} bind:value={inversion} label="Inversion" />
-    </div>
+    <Picker label={drillId === "nearest" ? "First shape" : "Inversion"} value={INVERSIONS.find((i) => i.id === inversion).title} groups={inversionGroups} />
   {/if}
-  <div class="setting">
-    <span class="fw-label">Sound</span>
-    <Segmented options={soundOptions} bind:value={sound} label="How each chord sounds" />
-  </div>
-  {#if usedInversion !== inversion}
-    <p class="fw-muted settings-note">
-      {INVERSIONS.find((i) => i.id === inversion).title} {QUALITIES.find((q) => q.id === quality).title.toLowerCase()} is too wide
-      a stretch on these strings, so this uses {INVERSIONS.find((i) => i.id === usedInversion).title.toLowerCase()}.
-    </p>
-  {/if}
-</section>
+  <Picker label="Sound" value={SOUNDS.find((x) => x.id === sound).title} groups={soundGroups} />
+</TopBar>
 
-<div class="transport">
+<div class="stage-scroll">
+<div class="content">
+<div class="top">
+  <div class="heading">
+    <h1>{drill.title} <span>{prettyName(chordName(root, quality))}</span></h1>
+    <p class="fw-muted">
+      {drill.blurb}
+      {#if usedInversion !== inversion}
+        {INVERSIONS.find((i) => i.id === inversion).title} {QUALITIES.find((q) => q.id === quality).title.toLowerCase()} is too wide
+        a stretch on these strings, so this uses {INVERSIONS.find((i) => i.id === usedInversion).title.toLowerCase()}.
+      {/if}
+    </p>
+  </div>
   <PlayerPanel
     bind:bpm={() => bpm, setTempo}
     bind:click
@@ -280,27 +247,7 @@
     step={STEP}
     min={MIN_BPM}
     max={MAX_BPM}
-    onplay={toggle}>
-    {#snippet status()}
-      <div class="where" aria-live="polite">
-        <span class="where-bar">
-          {#if current}{prettyName(current.chord)}{:else}{drill.title}{/if}
-        </span>
-        <span class="fw-muted">
-          {#if playing && position?.countIn}Count-in, beat {position.beat + 1}
-          {:else if current}Bar {barIndex + 1} of {bars.length} · {fretName(current.voicing)}{/if}
-        </span>
-      </div>
-    {/snippet}
-  </PlayerPanel>
-</div>
-
-<div class="ladder">
-  <span class="fw-muted">Start at <strong>{drill.startBpm}</strong></span>
-  {#if bpm !== drill.startBpm}
-    <button type="button" class="cs-btn cs-btn--link" onclick={restart}>Back to {drill.startBpm} BPM</button>
-  {/if}
-  <span class="fw-muted keys">Space plays and pauses · + and − change the tempo</span>
+    onplay={toggle} />
 </div>
 
 {#if current}
@@ -410,14 +357,80 @@
     </ul>
   </div>
 </aside>
+</div>
+</div>
+</div>
 
 <style>
-  .hero {
-    padding-top: var(--space-12);
+  .page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    max-width: 720px;
+    min-height: 100vh;
+    --tab-ground: color-mix(in srgb, var(--surface-subtle) 50%, var(--surface));
+    background: var(--tab-ground);
+  }
+
+  .stage-scroll {
+    flex: 1 1 auto;
+    padding: var(--space-6) var(--space-12) var(--space-12);
+  }
+
+  .content {
+    max-width: 1480px;
+    margin: 0 auto;
+  }
+
+  /* The player floats: it stays at the top of the window as the page scrolls. */
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-6);
+    margin: calc(-1 * var(--space-6)) 0 0;
+    padding: var(--space-6) 0 var(--space-4);
+    background: var(--tab-ground);
+  }
+
+  .heading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 560px;
+  }
+
+  h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 28px;
+    line-height: 32px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    color: var(--ink);
+  }
+
+  h1 span {
+    color: var(--ink-muted);
+  }
+
+  .heading p {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  @media (max-width: 720px) {
+    .stage-scroll {
+      padding: var(--space-4);
+    }
+
+    .top {
+      position: static;
+      margin: 0;
+      padding: 0;
+    }
   }
 
   h2 {
@@ -442,119 +455,16 @@
     margin: 0;
   }
 
-  .pick {
-    margin-top: var(--space-12);
-  }
-
-  .drills {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: var(--space-4);
-    margin-top: var(--space-4);
-  }
-
-  .option-head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .option-title {
-    font-family: var(--font-display);
-    font-size: 17px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-
-  .settings {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--space-4) var(--space-8);
-    margin-top: var(--space-8);
-  }
-
-  .setting {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .settings-note {
-    flex: 1 1 100%;
-    max-width: var(--measure);
-  }
-
-  .transport {
-    margin-top: var(--space-8);
-  }
-
-  @media (min-width: 768px) {
-    .transport {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-    }
-  }
-
-  .where {
-    display: flex;
-    flex-direction: column;
-    min-width: 170px;
-  }
-
-  @media (max-width: 560px) {
-    .where {
-      min-width: 0;
-    }
-  }
-
-  .where-bar {
-    font-family: var(--font-display);
-    font-size: 20px;
-    line-height: 24px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-
-  .ladder {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-6);
-    margin-top: var(--space-3);
-    padding: 0 var(--space-2);
-  }
-
-  .ladder strong {
-    color: var(--ink);
-    font-weight: 600;
-  }
-
-  .ladder .cs-btn--link {
-    font-size: 14px;
-    text-decoration: underline;
-  }
-
-  .keys {
-    margin-left: auto;
-  }
-
-  @media (max-width: 767px) {
-    .keys {
-      display: none;
-    }
-  }
-
   .stage {
     display: grid;
     grid-template-columns: minmax(260px, 320px) 1fr;
     gap: var(--space-8);
     align-items: center;
-    margin-top: var(--space-8);
+    margin-top: var(--space-4);
     padding: var(--space-6);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
+    background: var(--surface);
   }
 
   @media (max-width: 900px) {
@@ -763,7 +673,8 @@
     margin-top: var(--space-12);
     padding: var(--space-6);
     border-radius: var(--radius-lg);
-    background: var(--surface-subtle);
+    border: 1px solid var(--line);
+    background: var(--surface);
   }
 
   ul {

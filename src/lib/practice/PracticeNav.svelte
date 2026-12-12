@@ -1,11 +1,11 @@
 <script>
-  /** Switches between the practice pages, as a Clean Slate segmented row of links. */
+  /** Switches between the practice pages: a row of links on the right of every practice page's top bar. */
   import { page } from "$app/state";
 
   const pages = [
-    { href: "/practice/progressions", label: "Chord progressions" },
+    { href: "/practice/progressions", label: "Progressions" },
+    { href: "/practice/triads", label: "Triads" },
     { href: "/practice/legato", label: "Legato" },
-    { href: "/practice/triads", label: "Triad shapes" },
   ];
 </script>
 
@@ -16,14 +16,10 @@
 </nav>
 
 <style>
-  .practice-nav {
-    margin-top: var(--space-8);
-  }
-
   .practice-nav a {
     display: inline-flex;
     align-items: center;
-    height: 38px;
+    height: 36px;
     padding: 0 var(--space-4);
     border-radius: var(--radius-pill);
     color: var(--ink-muted);
