@@ -500,7 +500,13 @@
   .where {
     display: flex;
     flex-direction: column;
-    min-width: min(170px, 100%);
+    min-width: 170px;
+  }
+
+  @media (max-width: 560px) {
+    .where {
+      min-width: 0;
+    }
   }
 
   .where-bar {

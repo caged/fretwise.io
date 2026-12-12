@@ -68,12 +68,26 @@
   }
 
   .lead {
-    flex-wrap: wrap;
-    gap: var(--space-3) var(--space-6);
+    flex: none;
+    gap: var(--space-6);
     margin-right: var(--space-2);
   }
 
   .status {
-    min-width: min(150px, 100%);
+    min-width: 150px;
+  }
+
+  /* On a phone the play button, status and beat dots may wrap. */
+  @media (max-width: 560px) {
+    .lead {
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+      gap: var(--space-3) var(--space-6);
+      margin-right: 0;
+    }
+
+    .status {
+      min-width: 0;
+    }
   }
 </style>
