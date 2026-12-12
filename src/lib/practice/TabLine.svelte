@@ -1,16 +1,15 @@
 <script>
   /**
    * One line of tab: up to four bars, with the chord name over each bar,
-   * strum arrows over strummed bars, fret numbers on six strings and the
-   * rhythm underneath. The bar that is playing gets a tint and a playhead.
+   * strum arrows over strummed bars and fret numbers on six light strings.
+   * The bar that is playing gets a tint and a playhead.
    *
    * `bars` come from buildSession (session.js). `playhead` is the global bar
    * index and how far into it the music is, in eighth notes
    * (`{ bar, slots }`, slots 0–8), or null.
    */
   import { prettyName } from "../theory.js";
-  import { SLOTS } from "./session.js";
-
+  
   let {
     bars = [],
     playhead = null,
@@ -27,8 +26,8 @@
   const GAP = 13;
   const STRINGS = 6;
   const BOTTOM = TOP + (STRINGS - 1) * GAP;
-  const STEM_TOP = 124;
-  const STEM_BOTTOM = 140;
+  /** Height of the drawing: the staff plus a little room under it. */
+  const HEIGHT = BOTTOM + 14;
 
   const width = $derived(LEFT + bars.length * BAR_W + 2);
   const right = $derived(LEFT + bars.length * BAR_W);
@@ -37,13 +36,6 @@
   const barX = (i) => LEFT + i * BAR_W;
   const slotX = (i, slot) => barX(i) + SLOT_X + slot * SLOT_W;
 
-  /** Which slots of a bar have something on them, for the rhythm under the staff. */
-  const hits = (bar) => {
-    const on = Array(SLOTS).fill(false);
-    bar.events.forEach((e) => (on[e.slot] = true));
-    return on;
-  };
-
   const local = $derived(playhead ? bars.findIndex((b) => b.index === playhead.bar) : -1);
   const playX = $derived(local >= 0 ? slotX(local, 0) + playhead.slots * SLOT_W : null);
 
@@ -51,9 +43,9 @@
 
 <div class="tab-scroll" class:fit>
 <div class="tab-line">
-  <svg viewBox="0 0 {width} 150" role="img" aria-label={label} style={fit ? undefined : `max-width: ${(width / 1140) * 100}%`}>
+  <svg viewBox="0 0 {width} {HEIGHT}" role="img" aria-label={label} style={fit ? undefined : `max-width: ${(width / 1140) * 100}%`}>
     {#if local >= 0}
-      <rect class="now" x={barX(local) + 1} y="2" width={BAR_W - 2} height="146" rx="8" />
+      <rect class="now" x={barX(local) + 1} y="2" width={BAR_W - 2} height={HEIGHT - 4} rx="8" />
     {/if}
 
     {#each Array(STRINGS) as _, s (s)}
@@ -68,9 +60,7 @@
     {/each}
 
     {#each bars as bar, i (bar.index)}
-      {@const on = hits(bar)}
       <text class="chord" class:is-now={i === local} x={barX(i) + 14} y="24">{prettyName(bar.chord)}</text>
-      <text class="bar-number" x={barX(i) + 4} y="45">{bar.index + 1}</text>
 
       {#each bar.events as event, e (e)}
         {@const x = slotX(i, event.slot)}
@@ -84,25 +74,10 @@
           <path class="arrow" d="M{x} 38V28M{x - 3} 31L{x} 28L{x + 3} 31" />
         {/if}
       {/each}
-
-      <!-- rhythm: a stem per hit, eighth pairs beamed, a lone off-beat flagged -->
-      {#each Array(SLOTS / 2) as _, beat (beat)}
-        {@const a = on[beat * 2]}
-        {@const b = on[beat * 2 + 1]}
-        {@const xa = slotX(i, beat * 2)}
-        {@const xb = slotX(i, beat * 2 + 1)}
-        {#if a}<line class="stem" x1={xa} y1={STEM_TOP} x2={xa} y2={STEM_BOTTOM} />{/if}
-        {#if b}<line class="stem" x1={xb} y1={STEM_TOP} x2={xb} y2={STEM_BOTTOM} />{/if}
-        {#if a && b}
-          <line class="beam" x1={xa} y1={STEM_BOTTOM} x2={xb} y2={STEM_BOTTOM} />
-        {:else if b}
-          <path class="flag" d="M{xb} {STEM_BOTTOM}c3 -3 6 -5 6 -10" />
-        {/if}
-      {/each}
     {/each}
 
     {#if playX !== null}
-      <line class="playhead" x1={playX} y1="6" x2={playX} y2="146" />
+      <line class="playhead" x1={playX} y1="6" x2={playX} y2={HEIGHT - 6} />
       <path class="playhead-cap" d="M{playX - 5} 4h10l-5 6z" />
     {/if}
   </svg>
@@ -147,18 +122,18 @@
   }
 
   .string {
-    stroke: var(--line-control);
+    stroke: var(--line-strong);
     stroke-width: 1;
   }
 
   .barline {
-    stroke: var(--ink);
+    stroke: var(--line-control);
     stroke-width: 1;
   }
 
   .tab-letter {
     fill: var(--ink-muted);
-    font-family: var(--font-mono);
+    font-family: var(--font-display);
     font-size: 13px;
     font-weight: 600;
     text-anchor: middle;
@@ -175,14 +150,6 @@
     fill: var(--accent-ink);
   }
 
-  .bar-number {
-    fill: var(--ink-muted);
-    font-family: var(--font-body);
-  }
-
-  .bar-number {
-    font-size: 10px;
-  }
 
   .knockout {
     fill: var(--tab-ground, var(--surface));
@@ -200,24 +167,14 @@
     text-anchor: middle;
   }
 
-  .arrow,
-  .flag {
-    stroke: var(--ink-muted);
+  .arrow {
+    stroke: var(--ink-body);
     stroke-width: 1.25;
     fill: none;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
 
-  .stem {
-    stroke: var(--ink-body);
-    stroke-width: 1.25;
-  }
-
-  .beam {
-    stroke: var(--ink-body);
-    stroke-width: 3;
-  }
 
   .playhead {
     stroke: var(--accent);

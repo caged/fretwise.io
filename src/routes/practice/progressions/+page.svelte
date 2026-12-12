@@ -212,7 +212,7 @@
   .tab {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--space-8);
   }
 
   .visually-hidden {
