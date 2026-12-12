@@ -17,7 +17,7 @@ import { Key, Note, Progression, Scale } from "tonal";
 export const PRESETS = [
   { id: "minor-rock", genre: "rock", title: "i–♭VI–♭VII", mode: "minor", blurb: "Minor rock anthem", numerals: ["Im", "bVI", "bVII"] },
   { id: "andalusian", genre: "rock", title: "i–♭VII–♭VI–V", mode: "minor", blurb: "Descending minor", numerals: ["Im", "bVII", "bVI", "V"] },
-  { id: "three-chord", genre: "rock", title: "I–IV–V", mode: "major", blurb: "Three-chord rock", numerals: ["I", "IV", "V"] },
+  { id: "three-chord", genre: "rock", title: "I–IV–V", mode: "major", blurb: "Three-chord rock", numerals: ["I", "IV", "V"], bars: [0, 1, 2, 2] },
   {
     id: "mixolydian",
     genre: "rock",
