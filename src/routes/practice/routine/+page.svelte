@@ -1,200 +1,119 @@
 <script>
   /**
-   * Today's routine: legato, triads, then a progression, each on a clock,
-   * back to back. The plan changes every day (key, string set, inversion,
-   * legato pattern, progression) and the tempos each block reaches are
-   * logged in localStorage, so progress shows day to day.
+   * Today's routine, before and after: the day's plan (each block is one of
+   * the practice pages, opened with these settings), a start button that
+   * puts the routine bar over them, and the tempo log.
    */
-  import { getContext, onMount, tick } from "svelte";
+  import { onMount } from "svelte";
+  import { goto } from "$app/navigation";
   import { ROOTS, prettyName } from "$lib/theory.js";
-  import TopBar from "$lib/practice/TopBar.svelte";
   import Picker from "$lib/practice/jam/Picker.svelte";
-  import { presetById } from "$lib/practice/progressions.js";
-  import { STRING_SETS, INVERSIONS } from "$lib/practice/triads/drills.js";
-  import { WORKOUTS } from "$lib/practice/legato/exercises.js";
-  import RoutineStrip from "$lib/practice/routine/RoutineStrip.svelte";
-  import LegatoBlock from "$lib/practice/routine/LegatoBlock.svelte";
-  import TriadsBlock from "$lib/practice/routine/TriadsBlock.svelte";
-  import ProgressionsBlock from "$lib/practice/routine/ProgressionsBlock.svelte";
+  import Dice from "$lib/practice/jam/Dice.svelte";
+  import { presetById, progressionChords } from "$lib/practice/progressions.js";
+  import { STRING_SETS, INVERSIONS, keyTonic } from "$lib/practice/triads/drills.js";
   import TempoChart from "$lib/practice/routine/TempoChart.svelte";
-  import {
-    STORE,
-    BLOCKS,
-    LENGTHS,
-    SCALES,
-    blockSeconds,
-    cleanRun,
-    dailyPlan,
-    dayEntry,
-    dayKey,
-    emptyLog,
-    history,
-    lengthById,
-    minutesPractised,
-    readLog,
-    rollPreset,
-    spelledTonic,
-    startTempo,
-    streak,
-  } from "$lib/practice/routine/plan.js";
+  import { BLOCKS, LENGTHS, SCALES, dailyPlan, history, lengthById, minutesPractised, presetsFor, rollPreset, streak } from "$lib/practice/routine/plan.js";
+  import { routine, loadRoutine, saveRoutine, today, startRoutine, endRoutine, running } from "$lib/practice/routine/run.svelte.js";
 
-  const { player } = getContext("app");
+  onMount(() => {
+    loadRoutine();
+    today();
+  });
 
-  let log = $state(emptyLog());
-  let today = $state(dayKey());
-  let loaded = $state(false);
-  let running = $state(false);
-
-  const entry = $derived(log.days[today]);
+  const entry = $derived(routine.loaded ? routine.log.days[routine.today] : null);
   const plan = $derived(entry?.plan);
-  const seconds = $derived(blockSeconds(log.settings.length));
-  const tonic = $derived(plan ? spelledTonic(plan.key, plan.scale) : "A");
-  const blocks = $derived(
-    BLOCKS.map((b, i) => ({ id: b.id, title: b.title, seconds: seconds[i], elapsed: entry?.elapsed[i] ?? 0 })),
+  const minutes = $derived(lengthById(routine.log.settings.length).minutes);
+  const finished = $derived(entry && entry.block >= BLOCKS.length);
+  const started = $derived(entry && entry.elapsed.some((s) => s > 0));
+  const days = $derived(routine.loaded ? streak(routine.log, routine.today) : 0);
+  const keyName = $derived(plan ? `${prettyName(keyTonic(plan.key, plan.scale))} ${plan.scale}` : "");
+  const preset = $derived(plan ? presetById(plan.preset) : null);
+  const setInfo = $derived(plan ? STRING_SETS.find((s) => s.id === plan.set) : null);
+  const inversionTitle = $derived(plan ? (INVERSIONS.find((i) => i.id === plan.inversion)?.title ?? "") : "");
+
+  const charts = $derived(
+    routine.loaded ? BLOCKS.map((b) => ({ title: b.title, points: history(routine.log, routine.today, b.id) })) : [],
   );
-  const current = $derived(entry?.block ?? 0);
-  const finished = $derived(current >= BLOCKS.length);
-  const days = $derived(streak(log, today));
 
-  const charts = $derived([
-    ...WORKOUTS[0].patterns.map((_, p) => ({
-      title: `Legato, pattern ${p + 1}, clean`,
-      points: history(log, today, "legato", { pattern: p }),
-    })),
-    { title: "Triads", points: history(log, today, "triads") },
-    { title: "Progressions", points: history(log, today, "progressions") },
-  ]);
+  // ---- changing the plan ----
 
-  // ---- loading and saving ----
-
-  onMount(() => {
-    let saved = null;
-    try {
-      saved = localStorage.getItem(STORE);
-    } catch {
-      // storage is off; the routine still runs, it just isn't kept
-    }
-    const next = readLog(saved);
-    next.days[today] = dayEntry(next, today);
-    log = next;
-    loaded = true;
-  });
-
-  $effect(() => {
-    const text = JSON.stringify(log);
-    if (!loaded) return;
-    try {
-      localStorage.setItem(STORE, text);
-    } catch {
-      // storage is full or off
-    }
-  });
-
-  // ---- the clock ----
-
-  onMount(() => {
-    let last = performance.now();
-    const id = setInterval(() => {
-      const now = performance.now();
-      const delta = (now - last) / 1000;
-      last = now;
-      if (!running || !entry || finished) return;
-      const i = entry.block;
-      entry.elapsed[i] = Math.min(seconds[i], entry.elapsed[i] + delta);
-      if (entry.elapsed[i] >= seconds[i]) timeUp();
-    }, 250);
-    return () => clearInterval(id);
-  });
-
-  /** A soft three-note chime, so the end of a block is heard over the music. */
-  function chime() {
-    try {
-      player.play([76, 83, 88], 0.14, { ring: true });
-    } catch {
-      // no audio yet
-    }
+  function change(fn) {
+    fn(entry.plan);
+    saveRoutine();
   }
-
-  function timeUp() {
-    running = false;
-    entry.block += 1;
-    // After the finished block has gone and stopped its music, or its stop damps the chime too.
-    tick().then(chime);
-  }
-
-  function startClock() {
-    if (!entry || finished) return;
-    if (entry.elapsed[entry.block] >= seconds[entry.block]) return;
-    running = true;
-  }
-
-  const toggleClock = () => (running ? (running = false) : startClock());
-
-  function next() {
-    running = false;
-    entry.block = Math.min(BLOCKS.length, entry.block + 1);
-  }
-
-  function pick(index) {
-    running = false;
-    entry.block = index;
-  }
-
-  // ---- the top bar ----
 
   const one = (options, selected, onselect) => [{ options, selected, onselect }];
-
-  const todaysPlan = $derived(dailyPlan(today, log.settings.scale));
+  const todays = $derived(routine.loaded ? dailyPlan(routine.today, routine.log.settings.scale) : null);
   const keyGroups = $derived(
     one(
-      ROOTS.map((r) => ({ id: r, title: prettyName(r), sub: r === todaysPlan.key ? "Today's key" : undefined })),
+      ROOTS.map((r) => ({ id: r, title: prettyName(r), sub: r === todays?.key ? "Today's key" : undefined })),
       plan?.key,
-      (id) => (entry.plan.key = id),
+      (id) => change((p) => (p.key = id)),
     ),
   );
   const scaleGroups = $derived(
-    one(SCALES, log.settings.scale, (id) => {
-      log.settings.scale = id;
-      entry.plan.scale = id;
-      if (presetById(entry.plan.preset).mode !== id) entry.plan.preset = dailyPlan(today, id).preset;
+    one(SCALES, plan?.scale, (id) => {
+      routine.log.settings.scale = id;
+      change((p) => {
+        p.scale = id;
+        if (presetById(p.preset).mode !== id) p.preset = dailyPlan(routine.today, id).preset;
+      });
     }),
   );
   const setGroups = $derived(
     one(
       STRING_SETS.map((s) => ({ id: s.id, title: s.short, sub: s.names })),
       plan?.set,
-      (id) => (entry.plan.set = id),
+      (id) => change((p) => (p.set = id)),
     ),
   );
   const inversionGroups = $derived(
     one(
       INVERSIONS.map((i) => ({ id: i.id, title: i.title })),
       plan?.inversion,
-      (id) => (entry.plan.inversion = id),
+      (id) => change((p) => (p.inversion = id)),
     ),
   );
-  const patternGroups = $derived(
+  const progressionGroups = $derived(
     one(
-      WORKOUTS[0].patterns.map((_, i) => ({ id: String(i), title: `Pattern ${i + 1}` })),
-      String(entry?.legato.pattern ?? 0),
-      (id) => {
-        const pattern = Number(id);
-        if (pattern === entry.legato.pattern) return;
-        entry.plan.pattern = pattern;
-        entry.legato = { pattern, bpm: startTempo(log, "legato", today, pattern), clean: null };
-      },
+      presetsFor(plan?.scale ?? "minor").map((p) => ({
+        id: p.id,
+        title: p.title,
+        sub: plan ? progressionChords(plan.key, p).map(prettyName).join(" · ") : undefined,
+      })),
+      plan?.preset,
+      (id) => change((p) => (p.preset = id)),
     ),
   );
   const lengthGroups = $derived(
     one(
       LENGTHS.map((l) => ({ id: l.id, title: l.title, sub: l.minutes.join(" · ") + " min" })),
-      log.settings.length,
-      (id) => (log.settings.length = id),
+      routine.log.settings.length,
+      (id) => {
+        routine.log.settings.length = id;
+        saveRoutine();
+      },
     ),
   );
 
+  let dice;
+  function reroll() {
+    dice?.roll();
+    change((p) => (p.preset = rollPreset(p.preset, p.scale)));
+  }
+
+  function start() {
+    goto(startRoutine());
+  }
+
+  function again() {
+    entry.block = 0;
+    entry.elapsed = [0, 0, 0];
+    start();
+  }
+
   const dateLabel = $derived(
-    new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }),
+    new Date(`${routine.today}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }),
   );
 </script>
 
@@ -202,140 +121,226 @@
   <title>Today's routine · Fretwise</title>
 </svelte:head>
 
-<div class="page">
-  <TopBar>
-    {#if plan}
-      <Picker label="Key" value={prettyName(tonic)} groups={keyGroups} columns={3} />
-      <Picker label="Scale" value={SCALES.find((s) => s.id === plan.scale)?.title ?? ""} groups={scaleGroups} />
-      <Picker label="Legato" value="Pattern {entry.legato.pattern + 1}" groups={patternGroups} />
-      <Picker label="Strings" value={STRING_SETS.find((s) => s.id === plan.set)?.short ?? ""} groups={setGroups} />
-      <Picker label="Inversion" value={INVERSIONS.find((i) => i.id === plan.inversion)?.title ?? ""} groups={inversionGroups} />
-      <Picker label="Length" value={lengthById(log.settings.length).title} groups={lengthGroups} />
-    {/if}
-  </TopBar>
+<section class="hero">
+  <h1 class="fw-display">Today's routine</h1>
+  <p class="fw-muted date">{dateLabel}{#if days} · {days} {days === 1 ? "day" : "days"} in a row{/if}</p>
+</section>
 
-  <div class="stage-scroll">
-    <div class="content">
-      <h1>Today's routine <span>{dateLabel}</span></h1>
-
-      {#if entry}
-        <RoutineStrip {blocks} {current} {running} streak={days} ontoggle={toggleClock} onnext={next} onpick={pick} />
-
-        <div class="block">
-          {#key current}
-            {#if current === 0}
-              <LegatoBlock
-                {tonic}
-                scale={plan.scale}
-                pattern={entry.legato.pattern}
-                bind:bpm={entry.legato.bpm}
-                bind:click={log.settings.click}
-                onstart={startClock}
-                onclean={(bpm) => (entry.legato = cleanRun(entry.legato, bpm))} />
-            {:else if current === 1}
-              <TriadsBlock
-                {tonic}
-                scale={plan.scale}
-                set={plan.set}
-                inversion={plan.inversion}
-                bind:bpm={entry.triads.bpm}
-                bind:click={log.settings.click}
-                onstart={startClock} />
-            {:else if current === 2}
-              <ProgressionsBlock
-                {tonic}
-                preset={plan.preset}
-                set={plan.set}
-                bind:bpm={entry.progressions.bpm}
-                bind:click={log.settings.click}
-                onstart={startClock}
-                onreroll={() => (entry.plan.preset = rollPreset(entry.plan.preset, plan.scale))} />
-            {:else}
-              <section class="done" aria-label="Today">
-                <div class="stat">
-                  <span class="fw-label">Legato, pattern {entry.legato.pattern + 1}</span>
-                  <b>{entry.legato.clean ?? "–"}</b>
-                  <span class="fw-muted">{entry.legato.clean ? "BPM clean" : "No clean run yet"}</span>
-                </div>
-                <div class="stat">
-                  <span class="fw-label">Triads</span>
-                  <b>{entry.triads.bpm}</b>
-                  <span class="fw-muted">BPM</span>
-                </div>
-                <div class="stat">
-                  <span class="fw-label">Progressions</span>
-                  <b>{entry.progressions.bpm}</b>
-                  <span class="fw-muted">BPM</span>
-                </div>
-                <div class="stat">
-                  <span class="fw-label">Practised</span>
-                  <b>{minutesPractised(entry)}</b>
-                  <span class="fw-muted">minutes</span>
-                </div>
-              </section>
-            {/if}
-          {/key}
-        </div>
-
-        <section class="log" aria-labelledby="log-title">
-          <h2 id="log-title">Tempo log <span>last two weeks</span></h2>
-          <div class="charts">
-            {#each charts as chart (chart.title)}
-              <TempoChart title={chart.title} points={chart.points} />
-            {/each}
-          </div>
-        </section>
-      {/if}
-    </div>
+{#if entry}
+  <div class="settings">
+    <Picker label="Key" value={prettyName(plan.key)} groups={keyGroups} columns={3} />
+    <Picker label="Scale" value={SCALES.find((s) => s.id === plan.scale)?.title ?? ""} groups={scaleGroups} />
+    <Picker label="Strings" value={setInfo?.short ?? ""} groups={setGroups} />
+    <Picker label="Inversion" value={inversionTitle} groups={inversionGroups} />
+    <Picker label="Length" value={lengthById(routine.log.settings.length).title} groups={lengthGroups} />
   </div>
-</div>
+
+  <ol class="plan">
+    <li>
+      <span class="minutes">{minutes[0]} min</span>
+      <span class="what"><b>Legato</b> <span>Legato workout in {keyName}</span></span>
+      <span class="fw-muted how">One pattern at a tempo where it's clean. Three clean passes in a row, then go up 10.</span>
+    </li>
+    <li>
+      <span class="minutes">{minutes[1]} min</span>
+      <span class="what"><b>Triads</b> <span>Through the key, strings {setInfo?.short}, {inversionTitle.toLowerCase()}</span></span>
+      <span class="fw-muted how">The key's seven triads up the string set and back. Say each chord's name as you land on it.</span>
+    </li>
+    <li>
+      <span class="minutes">{minutes[2]} min</span>
+      <span class="what"><b>Progressions</b> <span>{preset.title} in {keyName}, triads</span></span>
+      <span class="fw-muted how">Play it through twice with the triad shapes, then improvise over it.</span>
+      <span class="pick">
+        <button type="button" class="dice" aria-label="Roll another progression" title="Roll another progression" onclick={reroll}>
+          <Dice bind:this={dice} />
+        </button>
+        <Picker label="Progression" value={preset.title} groups={progressionGroups} />
+      </span>
+    </li>
+  </ol>
+
+  <div class="actions">
+    {#if running()}
+      <button type="button" class="start" onclick={start}>Carry on</button>
+      <button type="button" class="link" onclick={endRoutine}>End the routine</button>
+    {:else if finished}
+      <button type="button" class="start" onclick={again}>Start again</button>
+    {:else}
+      <button type="button" class="start" onclick={start}>{started ? "Carry on" : "Start"}</button>
+    {/if}
+  </div>
+
+  {#if finished}
+    <section class="done" aria-label="Today">
+      {#each BLOCKS as block (block.id)}
+        <div class="stat">
+          <span class="fw-label">{block.title}</span>
+          <b>{entry.bpm[block.id] ?? "–"}</b>
+          <span class="fw-muted">BPM</span>
+        </div>
+      {/each}
+      <div class="stat">
+        <span class="fw-label">Practised</span>
+        <b>{minutesPractised(entry)}</b>
+        <span class="fw-muted">minutes</span>
+      </div>
+    </section>
+  {/if}
+
+  <section class="log" aria-labelledby="log-title">
+    <h2 id="log-title">Tempo log <span>last two weeks</span></h2>
+    <div class="charts">
+      {#each charts as chart (chart.title)}
+        <TempoChart title={chart.title} points={chart.points} />
+      {/each}
+    </div>
+  </section>
+{/if}
 
 <style>
-  .page {
+  .hero {
+    padding-top: var(--space-12);
+  }
+
+  .date {
+    margin: var(--space-2) 0 0;
+    font-size: 15px;
+  }
+
+  .settings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-8);
+  }
+
+  .plan {
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
-    --tab-ground: color-mix(in srgb, var(--surface-subtle) 50%, var(--surface));
-    background: var(--tab-ground);
+    margin: var(--space-6) 0 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
   }
 
-  .stage-scroll {
-    flex: 1 1 auto;
-    padding: var(--space-6) var(--space-12) var(--space-12);
+  .plan li {
+    display: grid;
+    grid-template-columns: 72px 1fr auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+    padding: var(--space-4) var(--space-6);
   }
 
-  .content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    max-width: 1480px;
-    margin: 0 auto;
+  .plan li + li {
+    border-top: 1px solid var(--line);
   }
 
-  h1 {
-    margin: 0;
+  .minutes {
+    grid-row: span 2;
     font-family: var(--font-display);
     font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .what {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-family: var(--font-display);
+    font-size: 18px;
+  }
+
+  .what b {
     font-weight: 600;
     color: var(--ink);
   }
 
-  h1 span,
-  h2 span {
-    margin-left: var(--space-2);
+  .what span {
     color: var(--ink-muted);
     font-weight: 500;
   }
 
-  .block {
-    min-width: 0;
+  .how {
+    grid-column: 2;
+    font-size: 14px;
+  }
+
+  .pick {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .dice {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    box-sizing: border-box;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: #f1ece3;
+    cursor: pointer;
+    flex: none;
+  }
+
+  .dice:hover {
+    border-color: var(--line-control);
+  }
+
+  .dice:focus-visible,
+  .start:focus-visible,
+  .link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-6);
+    margin-top: var(--space-6);
+  }
+
+  .start {
+    min-width: 160px;
+    height: 52px;
+    padding: 0 var(--space-6);
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: #fff;
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink-muted);
+    font: inherit;
+    font-size: 15px;
+    text-decoration: underline;
+    cursor: pointer;
   }
 
   .done {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
     gap: var(--space-3);
-    padding-top: var(--space-4);
+    margin-top: var(--space-8);
   }
 
   .stat {
@@ -350,17 +355,15 @@
 
   .stat b {
     font-family: var(--font-display);
-    font-size: 40px;
-    line-height: 44px;
+    font-size: 36px;
+    line-height: 40px;
     font-weight: 600;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
   }
 
   .log {
-    margin-top: var(--space-8);
-    padding-top: var(--space-8);
-    border-top: 1px solid var(--line);
+    margin-top: var(--space-12);
   }
 
   h2 {
@@ -374,8 +377,11 @@
   }
 
   h2 span {
+    margin-left: var(--space-2);
     font-size: 15px;
+    font-weight: 500;
     letter-spacing: 0;
+    color: var(--ink-muted);
   }
 
   .charts {
@@ -385,8 +391,15 @@
   }
 
   @media (max-width: 720px) {
-    .stage-scroll {
-      padding: var(--space-4);
+    .plan li {
+      grid-template-columns: 1fr;
+    }
+
+    .minutes,
+    .how,
+    .pick {
+      grid-column: 1;
+      grid-row: auto;
     }
   }
 </style>

@@ -9,6 +9,7 @@
   import PlayerPanel from "$lib/practice/player/PlayerPanel.svelte";
   import { createTransport } from "$lib/practice/transport.js";
   import { practiceKeys } from "$lib/practice/keys.js";
+  import { reportTempo } from "$lib/practice/routine/run.svelte.js";
   import {
     DRILLS,
     QUALITIES,
@@ -19,6 +20,8 @@
     buildDrill,
     chordName,
     drillById,
+    keyScale,
+    keyTonic,
     nearest,
     playableInversion,
     triadShape,
@@ -74,6 +77,19 @@
   const drillGroups = $derived(group(DRILLS.map((d) => ({ id: d.id, title: d.title, sub: d.blurb })), drillId, (id) => (drillId = id)));
   const rootGroups = $derived(group(ROOTS.map((r) => ({ id: r, title: prettyName(r) })), root, (id) => (root = id)));
   const qualityGroups = $derived(group(QUALITIES.map((q) => ({ id: q.id, title: q.title })), quality, (id) => (quality = id)));
+  /** "Through the key" reads the quality as a major or minor key. */
+  const keyGroups = $derived(
+    group(
+      QUALITIES.filter((q) => q.id === "major" || q.id === "minor").map((q) => ({ id: q.id, title: q.title })),
+      keyScale(quality),
+      (id) => (quality = id),
+    ),
+  );
+  // A key is major or minor, so the drill doesn't keep a diminished or augmented quality.
+  $effect(() => {
+    if (uses.has("key") && keyScale(quality) !== quality) quality = keyScale(quality);
+  });
+  const keyName = $derived(`${prettyName(keyTonic(root, keyScale(quality)))} ${keyScale(quality)}`);
   const setGroups = $derived(group(STRING_SETS.map((x) => ({ id: x.id, title: x.short, sub: x.names })), set, (id) => (set = id)));
   const inversionGroups = $derived(group(INVERSIONS.map((i) => ({ id: i.id, title: i.title })), inversion, (id) => (inversion = id)));
   const soundGroups = $derived(group(SOUNDS.map((x) => ({ id: x.id, title: x.title })), sound, (id) => (sound = id)));
@@ -105,6 +121,14 @@
     } catch {
       // nothing saved, or storage is off
     }
+    // A link (the routine's) can name the drill and the shape: ?drill=key&root=A&quality=minor&strings=3-1&inversion=root
+    const params = new URLSearchParams(window.location.search);
+    const strings = params.get("strings")?.replace("-", "–");
+    if (DRILLS.some((d) => d.id === params.get("drill"))) drillId = params.get("drill");
+    if (ROOTS.includes(params.get("root"))) root = params.get("root");
+    if (QUALITIES.some((q) => q.id === params.get("quality"))) quality = params.get("quality");
+    if (STRING_SETS.some((x) => x.short === strings)) set = STRING_SETS.find((x) => x.short === strings).id;
+    if (INVERSIONS.some((i) => i.id === params.get("inversion"))) inversion = params.get("inversion");
     loaded = true;
   });
 
@@ -117,6 +141,9 @@
       // storage is full or off; the page still works
     }
   });
+
+  // While a routine runs, it logs the tempo this page is at.
+  $effect(() => reportTempo("triads", bpm));
 
   function setTempo(value) {
     tempos[drillId] = { bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, value)) };
@@ -211,9 +238,12 @@
 <div class="page">
 <TopBar>
   <Picker label="Exercise" value={drill.title} groups={drillGroups} />
-  <Picker label={drillId === "around" || drillId === "nearest" ? "Start on" : "Root"} value={prettyName(root)} groups={rootGroups} />
+  <Picker label={drillId === "around" || drillId === "nearest" ? "Start on" : drillId === "key" ? "Key" : "Root"} value={prettyName(root)} groups={rootGroups} />
   {#if uses.has("quality")}
     <Picker label="Quality" value={QUALITIES.find((q) => q.id === quality).title} groups={qualityGroups} />
+  {/if}
+  {#if uses.has("key")}
+    <Picker label="Scale" value={keyScale(quality) === "minor" ? "Minor" : "Major"} groups={keyGroups} />
   {/if}
   {#if uses.has("set")}
     <Picker label="Strings" value={STRING_SETS.find((x) => x.id === set).short} groups={setGroups} />
@@ -228,7 +258,7 @@
 <div class="content">
 <div class="top">
   <div class="heading">
-    <h1>{drill.title} <span>{prettyName(chordName(root, quality))}</span></h1>
+    <h1>{drill.title} <span>{uses.has("key") ? `in ${keyName}` : prettyName(chordName(root, quality))}</span></h1>
     <p class="fw-muted">
       {drill.blurb}
       {#if usedInversion !== inversion}

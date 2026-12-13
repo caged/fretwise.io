@@ -11,7 +11,7 @@
  * Bars come out in the format practice/transport.js plays, so the drills
  * reuse the progressions page's scheduler, click and count-in.
  */
-import { Note } from "tonal";
+import { Chord, Key, Note } from "tonal";
 import { FRET_WINDOW } from "../../../frets/chordFingerings.js";
 import { INVERSIONS, triadInversions } from "../../../frets/triads.js";
 import { ROOTS } from "../../theory.js";
@@ -113,6 +113,19 @@ export const DRILLS = [
       "Moving down a set, the shape changes when it crosses the B string. The G–B pair is tuned a 3rd apart.",
       "Each inversion has one home per octave on each set, so some sets take the shape further up the neck.",
       "Learn the top set well first, then add one set at a time.",
+    ],
+    startBpm: 60,
+  },
+  {
+    id: "key",
+    title: "Through the key",
+    tag: "Seven chords · one string set",
+    blurb: "The key's seven triads up one string set to the octave and back, all in one inversion.",
+    uses: ["key", "set", "inversion"],
+    tips: [
+      "Say each chord's name out loud as you land on it, and its number in the key: one, two, three…",
+      "Major, minor and diminished each have their own shape. Watch which dot moves from one chord to the next.",
+      "Where the octave doesn't fit on the neck, the run jumps back down once. Find the next shape before you get there.",
     ],
     startBpm: 60,
   },
@@ -328,7 +341,85 @@ function sets({ root, quality, inversion }) {
   return [...down, ...down.slice(1, -1).reverse()];
 }
 
-const BUILDERS = { around, climb, nearest: nearestRun, quality: qualities, sets };
+const countAccidentals = (names) => names.reduce((sum, n) => sum + (n.match(/^[A-G](#+|b+)/)?.[1].length ?? 0), 0);
+
+/**
+ * A key's seven triads, I to vii° (or i to VII in minor), spelled from
+ * whichever name of the tonic needs fewer sharps and flats (C# major reads
+ * as D♭ major).
+ *
+ * @param {string} tonic
+ * @param {"major"|"minor"} scale
+ */
+export function keyTriads(tonic, scale = "major") {
+  const triads = (t) => (scale === "minor" ? Key.minorKey(t).natural.triads : Key.majorKey(t).triads);
+  const other = Note.enharmonic(tonic);
+  if (!other || other === tonic) return triads(tonic);
+  return countAccidentals(triads(other)) < countAccidentals(triads(tonic)) ? triads(other) : triads(tonic);
+}
+
+/** The tonic as its key is spelled: "Db" for C# major. */
+export const keyTonic = (tonic, scale = "major") => Chord.get(keyTriads(tonic, scale)[0]).tonic ?? tonic;
+
+/** A drill's quality picker doubles as major or minor key for "Through the key". */
+export const keyScale = (quality) => (quality === "minor" ? "minor" : "major");
+
+/** A triad's shape in the inversion asked for, or the first one playable on the set. */
+function playableShape(name, set, inversion) {
+  const wanted = triadShape(name, set, inversion);
+  if (wanted?.placements.length) return wanted;
+  for (const { id } of INVERSIONS) {
+    const shape = triadShape(name, set, id);
+    if (shape?.placements.length) return shape;
+  }
+  return null;
+}
+
+/**
+ * One step at a time through `shapes` from the placement `from`: each the
+ * nearest placement above (`dir` 1) or below (`dir` -1) the last. When the
+ * neck runs out, the run jumps an octave back and carries on, so every
+ * chord is played; `jumps` counts how often.
+ */
+function walk(shapes, from, dir) {
+  const run = [place(shapes[0], from)];
+  let at = centre(from);
+  let jumps = 0;
+  for (const triad of shapes.slice(1)) {
+    if (!triad?.placements.length) continue;
+    let options = triad.placements.filter((f) => (centre(f) - at) * dir > 0);
+    let target = at;
+    if (!options.length) {
+      options = triad.placements;
+      target = at - 12 * dir;
+      jumps++;
+    }
+    const best = options.reduce((a, b) => (Math.abs(centre(b) - target) < Math.abs(centre(a) - target) ? b : a));
+    run.push(place(triad, best));
+    at = centre(best);
+  }
+  return { run, jumps, dir, start: centre(from) };
+}
+
+/**
+ * The key's triads on one string set in one inversion, step by step to the
+ * tonic an octave away and back: the harmonised scale. It climbs from the
+ * tonic where the neck has room for the octave, walks down from it where
+ * that fits better, and otherwise jumps back an octave once on the way.
+ */
+function keyRun({ root, quality, set, inversion }) {
+  const names = keyTriads(root, keyScale(quality));
+  const up = [...names, names[0]].map((name) => playableShape(name, set, inversion));
+  const down = [names[0], ...[...names].reverse()].map((name) => playableShape(name, set, inversion));
+  if (!up[0]?.placements.length) return [];
+  // Fewest jumps, then climbing rather than descending, then lower on the neck.
+  const score = (w) => w.jumps * 100 + (w.dir < 0 ? 50 : 0) + w.start;
+  const runs = up[0].placements.flatMap((from) => [walk(up, from, 1), walk(down, from, -1)]);
+  const best = runs.reduce((a, b) => (score(b) < score(a) ? b : a)).run;
+  return best.length > 2 ? [...best, ...best.slice(1, -1).reverse()] : best;
+}
+
+const BUILDERS = { around, climb, nearest: nearestRun, quality: qualities, sets, key: keyRun };
 
 /** The notes struck in one bar of a voicing, by eighth-note slot. */
 export function barEvents(voicing, sound) {
@@ -366,7 +457,7 @@ export function playableInversion(root, quality, set, inversion) {
 export function buildDrill({ drill, root = "C", quality = "major", set = STRING_SETS[0].id, inversion = "root", sound = "strum" }) {
   const builder = BUILDERS[drillById(drill).id];
   const shapeSet = drill === "sets" ? STRING_SETS[0].id : set;
-  const inv = drill === "quality" ? inversion : playableInversion(root, quality, shapeSet, inversion);
+  const inv = drill === "quality" || drill === "key" ? inversion : playableInversion(root, quality, shapeSet, inversion);
   const voicings = builder({ root, quality, set, inversion: inv }).filter(Boolean);
   return voicings.map((voicing, index) => ({
     index,

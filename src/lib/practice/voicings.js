@@ -195,9 +195,8 @@ export function mixVoicing(index, pass) {
  * @param {string[]} bars - chord name per bar
  * @param {string} style - a VOICING_STYLES id
  * @param {number} pass - 0-based pass number across the whole session
- * @param {string|null} [set] - Keep triads on this string set instead of moving down a set each pass
  */
-export function voicePass(bars, style, pass, set = null) {
+export function voicePass(bars, style, pass) {
   const chosen = new Map();
   let previous = null;
   return bars.map((name) => {
@@ -208,7 +207,7 @@ export function voicePass(bars, style, pass, set = null) {
       if (concrete === "open") v = openVoicing(name);
       else if (concrete === "barre") v = barreVoicing(name, previous ? lowest(previous.notes) : null);
       else if (concrete === "inversions") v = triadInversion(name, INVERSION_ORDER[pass % 3]);
-      else v = nearestTriad(name, previous?.notes, mixed?.set ?? set ?? triadSetForPass(pass));
+      else v = nearestTriad(name, previous?.notes, mixed?.set ?? triadSetForPass(pass));
       chosen.set(name, v);
     }
     previous = chosen.get(name);

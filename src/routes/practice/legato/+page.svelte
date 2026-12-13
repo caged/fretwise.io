@@ -7,6 +7,7 @@
   import PlayerPanel from "$lib/practice/player/PlayerPanel.svelte";
   import { createLoop } from "$lib/practice/legato/loop.js";
   import { practiceKeys } from "$lib/practice/keys.js";
+  import { reportTempo } from "$lib/practice/routine/run.svelte.js";
   import {
     WORKOUTS,
     LADDER,
@@ -85,6 +86,10 @@
     } catch {
       // nothing saved, or storage is off
     }
+    // A link (the routine's) can name the key and scale.
+    const params = new URLSearchParams(window.location.search);
+    if (ROOTS.includes(params.get("key"))) tonic = params.get("key");
+    if (SCALES.some((s) => s.id === params.get("scale"))) scale = params.get("scale");
     loaded = true;
   });
 
@@ -98,6 +103,9 @@
       // storage is full or off; the page still works
     }
   });
+
+  // While a routine runs, it logs the tempo this page is at.
+  $effect(() => reportTempo("legato", bpm));
 
   function setTempo(value) {
     tempos[slot] = { bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, value)) };
