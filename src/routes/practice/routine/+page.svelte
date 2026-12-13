@@ -24,7 +24,6 @@
   const plan = $derived(entry?.plan);
   const minutes = $derived(lengthById(routine.log.settings.length).minutes);
   const finished = $derived(entry && entry.block >= BLOCKS.length);
-  const started = $derived(entry && entry.elapsed.some((s) => s > 0));
   const days = $derived(routine.loaded ? streak(routine.log, routine.today) : 0);
   const keyName = $derived(plan ? `${prettyName(keyTonic(plan.key, plan.scale))} ${plan.scale}` : "");
   const preset = $derived(plan ? presetById(plan.preset) : null);
@@ -161,12 +160,12 @@
 
   <div class="actions">
     {#if running()}
-      <button type="button" class="start" onclick={start}>Carry on</button>
+      <button type="button" class="start" onclick={start}>Start session</button>
       <button type="button" class="link" onclick={endRoutine}>End the routine</button>
     {:else if finished}
-      <button type="button" class="start" onclick={again}>Start again</button>
+      <button type="button" class="start" onclick={again}>Start session</button>
     {:else}
-      <button type="button" class="start" onclick={start}>{started ? "Carry on" : "Start"}</button>
+      <button type="button" class="start" onclick={start}>Start session</button>
     {/if}
   </div>
 
