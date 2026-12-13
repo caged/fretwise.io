@@ -231,6 +231,11 @@
     color: var(--ink-body);
   }
 
+  /* The picked major sits on the solid orange cell, where grey is hard to read. */
+  .key.major[aria-pressed="true"] .key-sig {
+    color: #fff;
+  }
+
   .key.minor {
     width: 10cqi;
     height: 7cqi;
