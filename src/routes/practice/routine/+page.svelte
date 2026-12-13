@@ -8,11 +8,10 @@
   import { goto } from "$app/navigation";
   import { ROOTS, prettyName } from "$lib/theory.js";
   import Picker from "$lib/practice/jam/Picker.svelte";
-  import Dice from "$lib/practice/jam/Dice.svelte";
-  import { presetById, progressionChords } from "$lib/practice/progressions.js";
+  import { presetById } from "$lib/practice/progressions.js";
   import { STRING_SETS, INVERSIONS, keyTonic } from "$lib/practice/triads/drills.js";
   import TempoChart from "$lib/practice/routine/TempoChart.svelte";
-  import { BLOCKS, LENGTHS, SCALES, dailyPlan, history, lengthById, minutesPractised, presetsFor, rollPreset, streak } from "$lib/practice/routine/plan.js";
+  import { BLOCKS, LENGTHS, SCALES, dailyPlan, history, lengthById, minutesPractised, streak } from "$lib/practice/routine/plan.js";
   import { routine, loadRoutine, saveRoutine, today, startRoutine, endRoutine, running } from "$lib/practice/routine/run.svelte.js";
 
   onMount(() => {
@@ -73,17 +72,6 @@
       (id) => change((p) => (p.inversion = id)),
     ),
   );
-  const progressionGroups = $derived(
-    one(
-      presetsFor(plan?.scale ?? "minor").map((p) => ({
-        id: p.id,
-        title: p.title,
-        sub: plan ? progressionChords(plan.key, p).map(prettyName).join(" · ") : undefined,
-      })),
-      plan?.preset,
-      (id) => change((p) => (p.preset = id)),
-    ),
-  );
   const lengthGroups = $derived(
     one(
       LENGTHS.map((l) => ({ id: l.id, title: l.title, sub: l.minutes.join(" · ") + " min" })),
@@ -94,12 +82,6 @@
       },
     ),
   );
-
-  let dice = $state();
-  function reroll() {
-    dice?.roll();
-    change((p) => (p.preset = rollPreset(p.preset, p.scale)));
-  }
 
   function start() {
     goto(startRoutine());
@@ -149,12 +131,6 @@
       <span class="minutes">{minutes[2]} min</span>
       <span class="what"><b>Progressions</b> <span>{preset.title} in {keyName}, triads</span></span>
       <span class="fw-muted how">Play it through twice with the triad shapes, then improvise over it.</span>
-      <span class="pick">
-        <button type="button" class="dice" aria-label="Roll another progression" title="Roll another progression" onclick={reroll}>
-          <Dice bind:this={dice} />
-        </button>
-        <Picker label="Progression" value={preset.title} groups={progressionGroups} />
-      </span>
     </li>
   </ol>
 
@@ -226,7 +202,7 @@
 
   .plan li {
     display: grid;
-    grid-template-columns: 72px 1fr auto;
+    grid-template-columns: 72px 1fr;
     align-items: center;
     gap: var(--space-1) var(--space-4);
     padding: var(--space-4) var(--space-6);
@@ -269,34 +245,6 @@
     font-size: 14px;
   }
 
-  .pick {
-    grid-column: 3;
-    grid-row: 1 / span 2;
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .dice {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    box-sizing: border-box;
-    padding: 0;
-    border-radius: 50%;
-    border: 1px solid var(--line);
-    background: #f1ece3;
-    cursor: pointer;
-    flex: none;
-  }
-
-  .dice:hover {
-    border-color: var(--line-control);
-  }
-
-  .dice:focus-visible,
   .start:focus-visible,
   .link:focus-visible {
     outline: 2px solid var(--accent);
@@ -395,8 +343,7 @@
     }
 
     .minutes,
-    .how,
-    .pick {
+    .how {
       grid-column: 1;
       grid-row: auto;
     }
