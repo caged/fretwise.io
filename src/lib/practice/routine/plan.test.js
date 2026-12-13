@@ -104,6 +104,23 @@ describe("the log", () => {
     expect(readLog(JSON.stringify({ settings: { scale: "lydian" }, days: { bad: {} }, run: { day: "x" } }))).toEqual(emptyLog());
   });
 
+  it("carries over days saved by the routine's first version", () => {
+    const old = {
+      plan: { key: "F", set: "Strings 4–2", inversion: "root", pattern: 0, preset: "minor-rock", scale: "minor" },
+      block: 1,
+      elapsed: [300, 40, 0],
+      legato: { pattern: 0, bpm: 40, clean: 30 },
+      triads: { bpm: 60 },
+      progressions: { bpm: 80 },
+    };
+    const log = readLog(JSON.stringify({ days: { "2026-12-13": old } }));
+    const day = log.days["2026-12-13"];
+    expect(day.bpm).toEqual({ legato: 30, triads: 60, progressions: 80 });
+    expect(day.block).toBe(1);
+    expect(day.elapsed).toEqual([300, 40, 0]);
+    expect(blockUrl(day.block, day.plan, day.bpm.progressions)).toMatch(/^\/practice\/triads\?/);
+  });
+
   it("keeps a running routine only for a day it has", () => {
     const day = { plan: dailyPlan("2026-12-13"), block: 1, elapsed: [300, 20, 0], bpm: {} };
     const log = readLog(JSON.stringify({ days: { "2026-12-13": day }, run: { day: "2026-12-13", running: 1, collapsed: 0 } }));

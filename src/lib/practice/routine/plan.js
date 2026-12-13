@@ -152,7 +152,7 @@ export function readLog(text) {
   if (LENGTHS.some((x) => x.id === s.length)) log.settings.length = s.length;
   if (raw.days && typeof raw.days === "object") {
     for (const [key, day] of Object.entries(raw.days)) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(key) && day?.plan && Array.isArray(day.elapsed)) log.days[key] = day;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(key) && day?.plan && Array.isArray(day.elapsed)) log.days[key] = readDay(day);
     }
   }
   const run = raw.run;
@@ -160,6 +160,28 @@ export function readLog(text) {
     log.run = { day: run.day, running: Boolean(run.running), collapsed: Boolean(run.collapsed) };
   }
   return log;
+}
+
+const tempo = (...values) => values.find((v) => Number.isFinite(v)) ?? null;
+
+/**
+ * A saved day, filled out so every field the routine reads is there. Days
+ * from the routine's first version kept each block's tempo under its own
+ * name (`legato: { bpm, clean }`) instead of under `bpm`.
+ */
+function readDay(day) {
+  const bpm = day.bpm && typeof day.bpm === "object" ? day.bpm : {};
+  const block = Number.isInteger(day.block) ? Math.max(0, Math.min(BLOCKS.length, day.block)) : 0;
+  return {
+    plan: { ...day.plan, scale: SCALES.some((x) => x.id === day.plan.scale) ? day.plan.scale : "minor" },
+    block,
+    elapsed: BLOCKS.map((_, i) => (Number.isFinite(day.elapsed[i]) ? day.elapsed[i] : 0)),
+    bpm: {
+      legato: tempo(bpm.legato, day.legato?.clean, day.legato?.bpm),
+      triads: tempo(bpm.triads, day.triads?.bpm),
+      progressions: tempo(bpm.progressions, day.progressions?.bpm),
+    },
+  };
 }
 
 /** A day's entry, made from the daily plan the first time it's asked for. */
