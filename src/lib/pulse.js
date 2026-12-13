@@ -39,7 +39,7 @@ export function pulseDot(el, { fill = false } = {}) {
       ];
   if (fill) {
     frames[0].backgroundColor = accent;
-    frames[0].color = token(el, "--on-accent", "#11141b");
+    frames[0].color = token(el, "--on-accent", "#ffffff");
   }
   restart(el, frames);
 }

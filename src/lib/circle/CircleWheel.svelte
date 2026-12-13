@@ -231,9 +231,10 @@
     color: var(--ink-body);
   }
 
-  /* The picked major sits on the solid orange cell, where grey is hard to read. */
-  .key.major[aria-pressed="true"] .key-sig {
-    color: #fff;
+  /* The picked key sits on the solid orange cell. */
+  .key[aria-pressed="true"],
+  .key[aria-pressed="true"] .key-sig {
+    color: var(--on-accent);
   }
 
   .key.minor {
