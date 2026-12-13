@@ -80,8 +80,7 @@
   <div class="key">
     <h2 class="key-title">{prettyName(view.title)}</h2>
     <div class="fw-field">
-      <span class="fw-label" id="home-note">Home note</span>
-      <div class="cs-seg" role="group" aria-labelledby="home-note">
+      <div class="cs-seg" role="group" aria-label="Home note">
         {#each modeOptions as option (option.value)}
           <button type="button" aria-pressed={mode === option.value} onclick={() => (mode = option.value)}>
             {option.label}
