@@ -16,8 +16,7 @@
    */
   import { prettyName } from "../../theory.js";
   import { PAD, beatWidth, barLayout, barWidth } from "./layout.js";
-  import { LEFT } from "../tab/staff.js";
-  import { FOOT, GAP, stringY, bottomOf } from "../tab/staff.js";
+  import { FOOT, GAP, LEFT, stringY, bottomOf, sizeOf } from "../tab/staff.js";
   import TabStaff from "../tab/TabStaff.svelte";
   import TabFret from "../tab/TabFret.svelte";
   import TabChord from "../tab/TabChord.svelte";
@@ -82,7 +81,7 @@
 </script>
 
 <div class="tab-scroll">
-  <svg viewBox="0 0 {width} {HEIGHT}" role="img" aria-label={label} style="max-width: {Math.min(100, (width / 800) * 100)}%">
+  <svg viewBox="0 0 {width} {HEIGHT}" role="img" aria-label={label} style={sizeOf(width)}>
     {#if local >= 0}
       <TabNow x={starts[local]} width={barWidth(bars[local])} height={HEIGHT} />
     {/if}
@@ -143,8 +142,6 @@
 
   svg {
     display: block;
-    width: 100%;
-    min-width: 560px;
     height: auto;
     overflow: visible;
   }
