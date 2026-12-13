@@ -10,8 +10,8 @@
   import { getChordVariations } from "$frets/chordFingerings.js";
   import { cagedPositionMapping } from "$frets/system/patterns.js";
   import { oneBox } from "$frets/utils.js";
-  import FretBoard, { cellKey } from "$lib/FretBoard.svelte";
-  import Icon from "$lib/practice/Icon.svelte";
+  import FretBoard from "$lib/FretBoard.svelte";
+  import PositionPlayer from "$lib/scale/PositionPlayer.svelte";
   import Button from "$lib/ui/Button.svelte";
   import ChordCard from "$lib/ui/ChordCard.svelte";
   import NoteDots from "$lib/ui/NoteDots.svelte";
@@ -114,6 +114,9 @@
         ),
   );
 
+  // The note the position player is sounding, held lit on the board.
+  let activeCell = $state(null);
+
   const triads = $derived(diminishedLast(scaleTriads(scaleObj)));
   const title = $derived(`${prettyName(key)} ${scale}`);
 
@@ -127,15 +130,6 @@
   $effect(() => {
     replaceQuery({ tuning, key, scale, system: activeSystem, position: activePosition });
   });
-
-  function playPosition() {
-    if (!positionNotes.length) return;
-    player.play(
-      positionNotes.map((note) => note.note.midi),
-      250,
-      { source: { cells: positionNotes.map(cellKey) } },
-    );
-  }
 
   function playScale() {
     const notes = Scale.get(`${key}3 ${scale}`).notes;
@@ -171,16 +165,12 @@
       <Segmented options={positionOptions} bind:value={position} label="{activeSystem} position" />
     </div>
     {#if positionNotes.length}
-      <button
-        type="button"
-        class="fw-play play-position"
-        aria-label="Play this position"
-        title="Play this position"
-        in:scaleIn={{ start: 0.4, duration: 260, easing: backOut }}
-        out:scaleIn={{ start: 0.4, duration: 160 }}
-        onclick={playPosition}>
-        <Icon name="play" size={18} />
-      </button>
+      <div
+        class="position-player"
+        in:scaleIn={{ start: 0.6, duration: 260, easing: backOut }}
+        out:scaleIn={{ start: 0.6, duration: 160 }}>
+        <PositionPlayer notes={positionNotes} bind:active={activeCell} />
+      </div>
     {/if}
   {/if}
 </form>
@@ -188,6 +178,7 @@
 <div class="board">
   <FretBoard
     fretData={boardData}
+    active={activeCell}
     label="Fretboard showing {title} across frets 0 to {FRET_COUNT - 1} in {tuningPhrase(tuning)}" />
 </div>
 
@@ -237,9 +228,8 @@
     border-bottom: 1px solid var(--line);
   }
 
-  .play-position {
-    width: var(--control-md);
-    height: var(--control-md);
+  .position-player {
+    transform-origin: left center;
   }
 
   .board {
