@@ -96,7 +96,7 @@
     ),
   );
 
-  let dice;
+  let dice = $state();
   function reroll() {
     dice?.roll();
     change((p) => (p.preset = rollPreset(p.preset, p.scale)));
