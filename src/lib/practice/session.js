@@ -126,7 +126,7 @@ export function buildSession(settings) {
     const config = settings.stages[stage.id];
     if (!config?.on) continue;
     for (let stagePass = 0; stagePass < config.passes; stagePass++, pass++) {
-      const voicings = voicePass(progression, settings.style, pass);
+      const voicings = voicePass(progression, settings.style, pass, settings.set ?? null);
       const passBars = progression.map((chord, i) => {
         let technique = stage.id === "arpeggio" ? "arpeggio" : "strum";
         if (stage.id === "mixed") {
