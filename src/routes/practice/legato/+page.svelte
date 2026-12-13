@@ -262,33 +262,6 @@
         {/each}
       </section>
 
-      <aside class="notes" aria-label="How to play it">
-        <div class="legend">
-          <h3>Reading the tab</h3>
-          <dl>
-            {#if technique === "alternate"}
-              <dt>
-                <svg viewBox="0 0 12 10" width="12" aria-label="Downstroke"><path d="M2 9V2H10V9" /></svg>
-                <svg viewBox="0 0 12 10" width="12" aria-label="Upstroke"><path d="M2.5 1L6 9L9.5 1" /></svg>
-              </dt>
-              <dd>Downstroke and upstroke.</dd>
-            {:else if technique === "hybrid"}
-              <dt><svg viewBox="0 0 12 10" width="12" aria-label="Pick"><path d="M2 9V2H10V9" /></svg> <em class="m">m</em></dt>
-              <dd>Pick, or pluck with your middle finger.</dd>
-            {/if}
-            <dt><span class="trip">3</span> <span class="trip">6</span></dt>
-            <dd>Triplets and sextuplets: three notes in the time of two, six in the time of four.</dd>
-          </dl>
-        </div>
-        <div class="tips">
-          <h3>Tips</h3>
-          <ul>
-            {#each workout.tips as tip (tip)}
-              <li>{tip}</li>
-            {/each}
-          </ul>
-        </div>
-      </aside>
     </div>
   </div>
 </div>
@@ -358,14 +331,6 @@
     line-height: 20px;
   }
 
-  h3 {
-    margin: 0 0 var(--space-3);
-    font-family: var(--font-display);
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-
   .mix {
     width: 80px;
   }
@@ -398,68 +363,6 @@
 
   .line.is-now .line-title {
     color: var(--accent-ink);
-  }
-
-  .notes {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: var(--space-6) var(--space-12);
-    padding: var(--space-6);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--surface);
-  }
-
-  dl {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: var(--space-2) var(--space-3);
-    margin: 0;
-    font-size: 15px;
-    line-height: 20px;
-    color: var(--ink-body);
-  }
-
-  dt {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--ink);
-    font-family: var(--font-body);
-  }
-
-  dt svg {
-    fill: none;
-    stroke: var(--ink-body);
-    stroke-width: 1.4;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  dt .m {
-    color: var(--accent-ink);
-    font-weight: 600;
-  }
-
-  .trip {
-    font-size: 12px;
-    font-style: italic;
-    color: var(--ink-muted);
-  }
-
-  dd {
-    margin: 0;
-  }
-
-  ul {
-    margin: 0;
-    padding-left: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    font-size: 15px;
-    line-height: 21px;
-    color: var(--ink-body);
   }
 
   @media (max-width: 720px) {
