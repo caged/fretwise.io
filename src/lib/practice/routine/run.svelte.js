@@ -5,7 +5,7 @@
  * from page to page, and it's saved to localStorage so a reload picks up
  * where it was.
  */
-import { BLOCKS, STORE, blockUrl, dayEntry, dayKey, emptyLog, readLog } from "./plan.js";
+import { BLOCKS, STORE, blockUrl, dayEntry, dayKey, emptyLog, readLog, resetDay } from "./plan.js";
 
 export const routine = $state({ log: emptyLog(), today: dayKey(), loaded: false });
 
@@ -61,6 +61,14 @@ export function startRoutine() {
 /** Stop running the routine: the bar goes away; what was done stays logged. */
 export function endRoutine() {
   routine.log.run = null;
+  saveRoutine();
+}
+
+/** Start today over: the bar goes away and today's time and tempos are cleared. */
+export function resetToday() {
+  routine.today = dayKey();
+  routine.log.days[routine.today] = resetDay(routine.log, routine.today);
+  if (routine.log.run?.day === routine.today) routine.log.run = null;
   saveRoutine();
 }
 

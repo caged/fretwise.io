@@ -11,8 +11,8 @@
   import { presetById } from "$lib/practice/progressions.js";
   import { STRING_SETS, INVERSIONS, keyTonic } from "$lib/practice/triads/drills.js";
   import TempoChart from "$lib/practice/routine/TempoChart.svelte";
-  import { BLOCKS, LENGTHS, SCALES, dailyPlan, history, lengthById, minutesPractised, streak } from "$lib/practice/routine/plan.js";
-  import { routine, loadRoutine, saveRoutine, today, startRoutine, endRoutine, running } from "$lib/practice/routine/run.svelte.js";
+  import { BLOCKS, LENGTHS, SCALES, dailyPlan, history, lengthById, minutesPractised, started, streak } from "$lib/practice/routine/plan.js";
+  import { routine, loadRoutine, saveRoutine, today, startRoutine, endRoutine, resetToday, running } from "$lib/practice/routine/run.svelte.js";
 
   onMount(() => {
     loadRoutine();
@@ -135,13 +135,12 @@
   </ol>
 
   <div class="actions">
+    <button type="button" class="start" onclick={finished && !running() ? again : start}>Start session</button>
     {#if running()}
-      <button type="button" class="start" onclick={start}>Start session</button>
       <button type="button" class="link" onclick={endRoutine}>End the routine</button>
-    {:else if finished}
-      <button type="button" class="start" onclick={again}>Start session</button>
-    {:else}
-      <button type="button" class="start" onclick={start}>Start session</button>
+    {/if}
+    {#if started(entry)}
+      <button type="button" class="link" onclick={resetToday}>Reset today</button>
     {/if}
   </div>
 

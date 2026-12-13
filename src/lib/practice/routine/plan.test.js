@@ -13,6 +13,8 @@ import {
   readLog,
   emptyLog,
   dayEntry,
+  resetDay,
+  started,
   lastTempo,
   streak,
   history,
@@ -174,5 +176,32 @@ describe("the log", () => {
     expect(blockSeconds("short")).toEqual([300, 420, 480]);
     expect(blockSeconds("full").reduce((a, b) => a + b, 0)).toBe(25 * 60);
     expect(BLOCKS.map((b) => b.id)).toEqual(["legato", "triads", "progressions"]);
+  });
+});
+
+describe("resetting a day", () => {
+  it("clears the day's time and tempos but keeps the plan", () => {
+    const log = emptyLog();
+    log.days["2026-12-12"] = { ...dayEntry(log, "2026-12-12"), block: 3, bpm: { legato: 60, triads: 70, progressions: 96 } };
+    const today = dayEntry(log, "2026-12-13");
+    today.plan = { ...today.plan, key: "E", set: "5-3" };
+    today.block = 2;
+    today.elapsed = [300, 420, 12];
+    today.bpm = { legato: 70, triads: 80, progressions: 110 };
+    log.days["2026-12-13"] = today;
+
+    const fresh = resetDay(log, "2026-12-13");
+    expect(fresh.block).toBe(0);
+    expect(fresh.elapsed).toEqual([0, 0, 0]);
+    expect(fresh.bpm).toEqual({ legato: null, triads: null, progressions: 96 });
+    expect(fresh.plan).toMatchObject({ key: "E", set: "5-3" });
+    expect(started(today)).toBe(true);
+    expect(started(fresh)).toBe(false);
+  });
+
+  it("makes a fresh day when there's nothing to reset", () => {
+    const fresh = resetDay(emptyLog(), "2026-12-13");
+    expect(fresh.block).toBe(0);
+    expect(fresh.bpm.progressions).toBe(START_BPM);
   });
 });

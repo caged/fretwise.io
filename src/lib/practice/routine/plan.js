@@ -195,6 +195,20 @@ export function dayEntry(log, key) {
   };
 }
 
+/**
+ * Today's entry started over: no time on any block and no tempos logged,
+ * with the plan (key, strings and so on) kept as it was picked.
+ */
+export function resetDay(log, key) {
+  const plan = log.days[key]?.plan;
+  const { [key]: _, ...rest } = log.days;
+  const fresh = dayEntry({ ...log, days: rest }, key);
+  return plan ? { ...fresh, plan: { ...plan } } : fresh;
+}
+
+/** True once any time has gone on the day's blocks. */
+export const started = (entry) => !!entry && (entry.block > 0 || entry.elapsed.some((s) => s > 0));
+
 /** The last tempo a block was logged at before `key`, or null. */
 export function lastTempo(log, block, key) {
   const days = Object.keys(log.days)
