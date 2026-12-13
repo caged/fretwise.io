@@ -24,6 +24,8 @@
   --accent: #f15a22;
   --accent-ink: #b8420f;
   --on-accent: #ffffff;
+  /* The third of a triad: a deeper orange, so it reads apart from the fifth. */
+  --accent-third: #c8461a;
   --accent-soft: #fdeee7;
   --periwinkle: #fbd3bf;
   --on-periwinkle: #11141b;
@@ -81,6 +83,8 @@
     --accent: #f15a22;
     --accent-ink: #f47a3c;
     --on-accent: #ffffff;
+  /* The third of a triad: a deeper orange, so it reads apart from the fifth. */
+  --accent-third: #c8461a;
     --accent-soft: #2a1a12;
     --gold-ink: #ecc981;
     --gold-soft: #262116;
