@@ -106,18 +106,21 @@
   const shapeName = (v) => `${INVERSION_SHORT[v.inversion]}, strings ${STRING_SETS.find((s) => s.id === v.set).short}`;
   const fretName = (v) => `${ordinal(v.low)} fret`;
 
-  /** New random settings for the drill: whatever it uses, besides the drill and the sound. */
+  /** A random exercise, with random settings for whatever it uses (the sound stays). */
   function reroll() {
+    const next = roll({ drillId }, { drillId: DRILLS.map((d) => d.id) });
+    const used = new Set(drillById(next.drillId).uses);
     const choices = { root: ROOTS };
-    if (uses.has("quality")) choices.quality = QUALITIES.map((q) => q.id);
-    if (uses.has("key")) choices.quality = ["major", "minor"];
-    if (uses.has("set")) choices.set = STRING_SETS.map((x) => x.id);
-    if (uses.has("inversion")) choices.inversion = INVERSIONS.map((i) => i.id);
-    const next = roll({ root, quality, set, inversion }, choices);
-    root = next.root;
-    if (next.quality) quality = next.quality;
-    if (next.set) set = next.set;
-    if (next.inversion) inversion = next.inversion;
+    if (used.has("quality")) choices.quality = QUALITIES.map((q) => q.id);
+    if (used.has("key")) choices.quality = ["major", "minor"];
+    if (used.has("set")) choices.set = STRING_SETS.map((x) => x.id);
+    if (used.has("inversion")) choices.inversion = INVERSIONS.map((i) => i.id);
+    const settings = roll({}, choices);
+    drillId = next.drillId;
+    root = settings.root;
+    if (settings.quality) quality = settings.quality;
+    if (settings.set) set = settings.set;
+    if (settings.inversion) inversion = settings.inversion;
   }
 
   // ---- remembering where you got to ----
@@ -253,7 +256,7 @@
 
 <div class="page">
 <TopBar>
-  <DiceButton label="Random {uses.has('key') ? 'key' : 'chord'} and shape" onroll={reroll} />
+  <DiceButton label="Random exercise" onroll={reroll} />
   <Picker label="Exercise" value={drill.title} groups={drillGroups} />
   <Picker label={drillId === "around" || drillId === "nearest" ? "Start on" : drillId === "key" ? "Key" : "Root"} value={prettyName(root)} groups={rootGroups} />
   {#if uses.has("quality")}
