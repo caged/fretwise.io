@@ -5,7 +5,7 @@
    * legato pattern, progression) and the tempos each block reaches are
    * logged in localStorage, so progress shows day to day.
    */
-  import { getContext, onMount } from "svelte";
+  import { getContext, onMount, tick } from "svelte";
   import { ROOTS, prettyName } from "$lib/theory.js";
   import TopBar from "$lib/practice/TopBar.svelte";
   import Picker from "$lib/practice/jam/Picker.svelte";
@@ -117,8 +117,9 @@
 
   function timeUp() {
     running = false;
-    chime();
     entry.block += 1;
+    // After the finished block has gone and stopped its music, or its stop damps the chime too.
+    tick().then(chime);
   }
 
   function startClock() {

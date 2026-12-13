@@ -80,9 +80,11 @@
 
   $effect(() => loop?.setTempo(bpm));
   $effect(() => loop?.setClick(click));
+  // A new pattern, key or scale is a new exercise: start over, and the clean count with it.
   $effect(() => {
     const bars = loopBars;
     position = null;
+    clean = 0;
     loop?.setBars(bars);
   });
 
