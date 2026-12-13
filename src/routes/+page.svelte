@@ -1,5 +1,7 @@
 <script>
   import { getContext } from "svelte";
+  import { backOut } from "svelte/easing";
+  import { scale as scaleIn } from "svelte/transition";
   import { page } from "$app/state";
   import { Note, Scale } from "tonal";
   import { tunings } from "$lib";
@@ -9,6 +11,7 @@
   import { cagedPositionMapping } from "$frets/system/patterns.js";
   import { oneBox } from "$frets/utils.js";
   import FretBoard, { cellKey } from "$lib/FretBoard.svelte";
+  import Icon from "$lib/practice/Icon.svelte";
   import Button from "$lib/ui/Button.svelte";
   import ChordCard from "$lib/ui/ChordCard.svelte";
   import NoteDots from "$lib/ui/NoteDots.svelte";
@@ -167,11 +170,18 @@
       <span class="fw-label" id="position-label">Position</span>
       <Segmented options={positionOptions} bind:value={position} label="{activeSystem} position" />
     </div>
-    <Button
-      variant="secondary"
-      disabled={!positionNotes.length}
-      title={positionNotes.length ? undefined : "Pick a position to play it"}
-      onclick={playPosition}>Play position</Button>
+    {#if positionNotes.length}
+      <button
+        type="button"
+        class="fw-play play-position"
+        aria-label="Play this position"
+        title="Play this position"
+        in:scaleIn={{ start: 0.4, duration: 260, easing: backOut }}
+        out:scaleIn={{ start: 0.4, duration: 160 }}
+        onclick={playPosition}>
+        <Icon name="play" size={18} />
+      </button>
+    {/if}
   {/if}
 </form>
 
@@ -183,7 +193,8 @@
 
 <ul class="legend">
   <li><span class="fw-dot is-root swatch"></span>Root</li>
-  <li><span class="fw-dot is-chord swatch"></span>Third and fifth</li>
+  <li><span class="fw-dot is-third swatch"></span>Third</li>
+  <li><span class="fw-dot is-fifth swatch"></span>Fifth</li>
 </ul>
 
 {#if triads.length > 0}
@@ -224,6 +235,11 @@
     padding: var(--space-6) 0;
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
+  }
+
+  .play-position {
+    width: var(--control-md);
+    height: var(--control-md);
   }
 
   .board {
