@@ -106,7 +106,7 @@
 
 <section class="neck" aria-labelledby="neck-title">
   <div class="neck-head">
-    <h2 id="neck-title" class="section-title">{prettyName(view.title)} on the neck</h2>
+    <h2 id="neck-title" class="section-title">{prettyName(view.title)}</h2>
     <p class="legend fw-muted">
       <span class="swatch home"></span>{prettyName(view.home)}, home
       <span class="swatch relative"></span>{prettyName(view.relative.tonic)}, home of {prettyName(view.relative.title)}
