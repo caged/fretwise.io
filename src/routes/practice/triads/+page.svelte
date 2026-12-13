@@ -2,7 +2,9 @@
   import { getContext, onMount } from "svelte";
   import { ROOTS, ordinal, prettyName } from "$lib/theory.js";
   import { emitNoteOn } from "$lib/noteEvents.js";
-    import TopBar from "$lib/practice/TopBar.svelte";
+  import TopBar from "$lib/practice/TopBar.svelte";
+  import DiceButton from "$lib/practice/DiceButton.svelte";
+  import { roll } from "$lib/practice/roll.js";
   import Picker from "$lib/practice/jam/Picker.svelte";
   import ChordDiagram from "$lib/ui/ChordDiagram.svelte";
   import NeckStrip from "$lib/practice/triads/NeckStrip.svelte";
@@ -103,6 +105,20 @@
 
   const shapeName = (v) => `${INVERSION_SHORT[v.inversion]}, strings ${STRING_SETS.find((s) => s.id === v.set).short}`;
   const fretName = (v) => `${ordinal(v.low)} fret`;
+
+  /** New random settings for the drill: whatever it uses, besides the drill and the sound. */
+  function reroll() {
+    const choices = { root: ROOTS };
+    if (uses.has("quality")) choices.quality = QUALITIES.map((q) => q.id);
+    if (uses.has("key")) choices.quality = ["major", "minor"];
+    if (uses.has("set")) choices.set = STRING_SETS.map((x) => x.id);
+    if (uses.has("inversion")) choices.inversion = INVERSIONS.map((i) => i.id);
+    const next = roll({ root, quality, set, inversion }, choices);
+    root = next.root;
+    if (next.quality) quality = next.quality;
+    if (next.set) set = next.set;
+    if (next.inversion) inversion = next.inversion;
+  }
 
   // ---- remembering where you got to ----
 
@@ -237,6 +253,7 @@
 
 <div class="page">
 <TopBar>
+  <DiceButton label="Random {uses.has('key') ? 'key' : 'chord'} and shape" onroll={reroll} />
   <Picker label="Exercise" value={drill.title} groups={drillGroups} />
   <Picker label={drillId === "around" || drillId === "nearest" ? "Start on" : drillId === "key" ? "Key" : "Root"} value={prettyName(root)} groups={rootGroups} />
   {#if uses.has("quality")}

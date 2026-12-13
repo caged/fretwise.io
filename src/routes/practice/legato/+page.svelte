@@ -2,6 +2,8 @@
   import { getContext, onMount, tick } from "svelte";
   import { ROOTS, ordinal, prettyName } from "$lib/theory.js";
   import TopBar from "$lib/practice/TopBar.svelte";
+  import DiceButton from "$lib/practice/DiceButton.svelte";
+  import { roll } from "$lib/practice/roll.js";
   import Picker from "$lib/practice/jam/Picker.svelte";
   import LegatoTab from "$lib/practice/legato/LegatoTab.svelte";
   import PlayerPanel from "$lib/practice/player/PlayerPanel.svelte";
@@ -70,6 +72,11 @@
   const techniqueGroups = $derived([
     { options: TECHNIQUES.map((t) => ({ id: t.id, title: t.title, sub: t.blurb })), selected: technique, onselect: (id) => (technique = id) },
   ]);
+
+  /** A random key and scale; the technique (and its tempo) stays. */
+  function reroll() {
+    ({ tonic, scale } = roll({ tonic, scale }, { tonic: ROOTS, scale: SCALES.map((s) => s.id) }));
+  }
 
   // ---- remembering where you got to ----
 
@@ -209,6 +216,7 @@
 
 <div class="page">
   <TopBar>
+    <DiceButton label="Random key and scale" onroll={reroll} />
     {#if WORKOUTS.length > 1}
       <Picker label="Exercise" value={workout.title} groups={workoutGroups} />
     {/if}
