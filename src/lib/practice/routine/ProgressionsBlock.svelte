@@ -139,7 +139,7 @@
 
 <svelte:window {onkeydown} />
 
-<BlockTop title="{info.title}" sub="in {keyName}" rule={BLOCKS[2].rule}>
+<BlockTop title={info.title} sub="in {keyName}" rule={BLOCKS[2].rule}>
   {#snippet aside()}
     <div class="aside">
       <button type="button" class="dice" aria-label="Roll another progression" title="Roll another progression" onclick={reroll}>
