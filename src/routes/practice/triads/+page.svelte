@@ -615,7 +615,7 @@
 
   .bars {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: var(--space-3);
     margin: 0;
     padding: 0;
@@ -676,8 +676,10 @@
     color: var(--ink);
   }
 
+  /* Wide enough for the longest, "2nd inv · 10th fret", so no card wraps. */
   .bar-meta {
     font-size: 13px;
+    white-space: nowrap;
   }
 
   .grid {
