@@ -91,7 +91,8 @@ export function createPositionLoop({
         if (!loop) {
           // Let the last note have its beat, and ring, before calling it done.
           at(nextTime, () => {
-            if (!playing) return;
+            // Switched to looping in the last beat: setLoop picked it up.
+            if (!playing || loop) return;
             stop({ silence: false });
             onEnd();
           });
@@ -139,10 +140,24 @@ export function createPositionLoop({
     setBpm(next) {
       bpm = next;
     },
-    /** Takes effect from the next trip. */
+    /**
+     * Switching mid-trip carries on from the note sounding: a single trip that
+     * becomes a loop keeps going instead of ending, and a loop that becomes a
+     * single trip ends on the bottom note.
+     */
     setLoop(next) {
       loop = next;
-      if (playing) order = upAndDown(notes.length, { loop });
+      if (!playing) return;
+      order = upAndDown(notes.length, { loop });
+      if (!loop || !order.length) return;
+      // A single trip already back on its bottom note carries on up from it
+      // rather than playing it twice.
+      if (step >= order.length) step %= order.length;
+      if (timer == null) {
+        // It had played its last note and was only waiting to end.
+        timer = setTimer(tick, INTERVAL);
+        tick();
+      }
     },
     start,
     stop: () => stop(),

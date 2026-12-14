@@ -1,8 +1,9 @@
 <script>
   /**
    * Plays a scale position up and back down at a set tempo, for learning the
-   * notes in that position: play/stop, a tempo stepper and a repeat toggle,
-   * styled like the practice pages' player. `active` is the cell key of the
+   * notes in that position. Small enough to sit on the settings line: one
+   * button that steps play → loop → stop, and a stacked tempo stepper (arrow
+   * keys work on the number too). `active` is the cell key of the
    * note sounding now, so the fretboard can hold a highlight on it.
    */
   import { getContext, onDestroy, untrack } from "svelte";
@@ -25,70 +26,101 @@
 
   const clamp = (n) => Math.max(MIN_BPM, Math.min(MAX_BPM, Math.round(n)));
   let bpm = $state(Number.isFinite(saved.bpm) ? clamp(saved.bpm) : 80);
-  let repeat = $state(saved.repeat ?? true);
-  let playing = $state(false);
+  /** @type {"idle"|"once"|"loop"} */
+  let mode = $state("idle");
 
   $effect(() => {
-    localStorage.setItem(STORE, JSON.stringify({ bpm, repeat }));
+    localStorage.setItem(STORE, JSON.stringify({ bpm }));
   });
 
   const { player } = getContext("app");
   const loop = createPositionLoop({
     audio: player,
     onStep: (step) => (active = step ? cellKey(notes[step.index]) : null),
-    onEnd: () => (playing = false),
+    onEnd: () => (mode = "idle"),
   });
 
   // A new position (or key, scale, tuning) stops whatever was playing.
   $effect(() => {
     loop.setNotes(notes.map((note) => ({ midi: note.note.midi, source: { cells: [cellKey(note)] } })));
     untrack(() => {
-      if (loop.playing) {
-        loop.stop();
-        playing = false;
-      }
+      if (loop.playing) loop.stop();
+      mode = "idle";
     });
   });
   $effect(() => loop.setBpm(bpm));
-  $effect(() => loop.setLoop(repeat));
   onDestroy(() => loop.stop());
 
-  function toggle() {
-    if (loop.playing) {
-      loop.stop();
-      playing = false;
-    } else {
+  // One button, three steps: play (once up and down) → loop (keep going) → stop.
+  // The icon shows what the next press does, like any play/stop button.
+  const NEXT = {
+    idle: { icon: "play", label: "Play this position up and down once" },
+    once: { icon: "loop", label: "Keep looping up and down" },
+    loop: { icon: "stop", label: "Stop" },
+  };
+
+  function cycle() {
+    if (mode === "idle") {
+      loop.setLoop(false);
       loop.start();
-      playing = loop.playing;
+      if (loop.playing) mode = "once";
+    } else if (mode === "once" && loop.playing) {
+      loop.setLoop(true);
+      mode = "loop";
+    } else {
+      loop.stop();
+      mode = "idle";
     }
   }
 
   const nudge = (delta) => (bpm = clamp(bpm + delta));
+
+  function onKeydown(event) {
+    const step = { ArrowUp: 10, ArrowRight: 10, ArrowDown: -10, ArrowLeft: -10, PageUp: 10, PageDown: -10 }[event.key];
+    if (step) {
+      event.preventDefault();
+      nudge(step);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      bpm = MIN_BPM;
+    } else if (event.key === "End") {
+      event.preventDefault();
+      bpm = MAX_BPM;
+    }
+  }
 </script>
 
 <div class="position-player" role="group" aria-label="Play this position">
   <button
     type="button"
     class="play"
-    aria-label={playing ? "Stop" : "Play this position up and down"}
-    title={playing ? "Stop" : "Play this position up and down"}
-    onclick={toggle}>
-    <Icon name={playing ? "stop" : "play"} size={18} />
+    class:is-playing={mode !== "idle"}
+    data-mode={mode}
+    aria-label={NEXT[mode].label}
+    title={NEXT[mode].label}
+    onclick={cycle}>
+    <Icon name={NEXT[mode].icon} size={18} />
   </button>
-  <div class="tempo" role="group" aria-label="Tempo">
-    <button type="button" class="step" aria-label="10 BPM slower" onclick={() => nudge(-10)}>−10</button>
-    <span class="bpm" aria-live="polite"><b>{bpm}</b><span>BPM</span></span>
-    <button type="button" class="step" aria-label="10 BPM faster" onclick={() => nudge(10)}>+10</button>
+  <div class="tempo">
+    <span
+      class="bpm"
+      role="spinbutton"
+      tabindex="0"
+      aria-label="Tempo in BPM"
+      aria-valuenow={bpm}
+      aria-valuemin={MIN_BPM}
+      aria-valuemax={MAX_BPM}
+      aria-valuetext="{bpm} BPM"
+      onkeydown={onKeydown}><b>{bpm}</b><span>BPM</span></span>
+    <span class="arrows">
+      <button type="button" tabindex="-1" aria-label="10 BPM faster" title="10 BPM faster" onclick={() => nudge(10)}>
+        <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 5l4-4 4 4" /></svg>
+      </button>
+      <button type="button" tabindex="-1" aria-label="10 BPM slower" title="10 BPM slower" onclick={() => nudge(-10)}>
+        <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" /></svg>
+      </button>
+    </span>
   </div>
-  <button
-    type="button"
-    class="round"
-    aria-pressed={repeat}
-    aria-label="Repeat"
-    title={repeat ? "Repeating: up and down until you stop" : "Once: up and down, then stop"}
-    onclick={() => (repeat = !repeat)}>
-    <Icon name="loop" size={18} />
-  </button>
 </div>
 
 <style>
@@ -98,94 +130,115 @@
     gap: var(--space-2);
   }
 
-  .play,
-  .round,
-  .step {
-    height: var(--control-md);
-    box-sizing: border-box;
-    cursor: pointer;
-    flex: none;
-  }
-
   .play {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex: none;
     width: var(--control-md);
+    height: var(--control-md);
     padding: 0;
     border: 0;
     border-radius: 50%;
     background: var(--accent);
     color: var(--on-accent);
-    margin-right: var(--space-1);
+    cursor: pointer;
+  }
+
+  /* While it plays, a ring says so; the icon is the next press. */
+  .play.is-playing::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    opacity: 0.35;
+  }
+
+  .play[data-mode="loop"]::after {
+    opacity: 0.7;
   }
 
   .tempo {
     display: flex;
-    align-items: center;
-    gap: var(--space-1);
+    align-items: stretch;
+    height: var(--control-md);
+    box-sizing: border-box;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md, 8px);
+    background: var(--surface);
+    overflow: hidden;
   }
 
-  .step {
-    min-width: 44px;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-pill);
-    border: 1px solid var(--line);
-    background: var(--surface);
-    color: var(--ink);
-    font-family: var(--font-display);
-    font-size: 14px;
-    font-weight: 600;
+  .tempo:hover {
+    border-color: var(--line-control);
   }
 
   .bpm {
     display: flex;
     flex-direction: column;
     align-items: center;
-    min-width: 44px;
+    justify-content: center;
+    min-width: 40px;
+    padding: 0 var(--space-1);
+    outline: none;
   }
 
   .bpm b {
     font-family: var(--font-display);
-    font-size: 18px;
-    line-height: 20px;
+    font-size: 16px;
+    line-height: 18px;
     font-weight: 600;
     color: var(--ink);
+    font-variant-numeric: tabular-nums;
   }
 
   .bpm span {
-    font-size: 10px;
-    line-height: 12px;
+    font-size: 9px;
+    line-height: 10px;
     letter-spacing: 0.5px;
     color: var(--ink-muted);
   }
 
-  .round {
-    display: inline-flex;
+  .arrows {
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid var(--line);
+  }
+
+  .arrows button {
+    flex: 1;
+    display: flex;
     align-items: center;
     justify-content: center;
-    width: var(--control-md);
+    width: 22px;
     padding: 0;
-    border-radius: 50%;
-    border: 1px solid var(--line);
-    background: var(--surface);
+    border: 0;
+    background: none;
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+
+  .arrows button + button {
+    border-top: 1px solid var(--line);
+  }
+
+  .arrows button:hover {
+    background: var(--surface-subtle);
     color: var(--ink);
   }
 
-  .round[aria-pressed="true"] {
-    background: var(--surface-inverse);
-    border-color: var(--surface-inverse);
-    color: var(--on-inverse);
-  }
-
-  .step:hover,
-  .round:hover {
-    border-color: var(--line-control);
+  .arrows svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .play:focus-visible,
-  .step:focus-visible,
-  .round:focus-visible {
+  .tempo:focus-within {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
