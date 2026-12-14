@@ -2,17 +2,20 @@
   /**
    * Plays a scale position up and back down at a set tempo, for learning the
    * notes in that position. Small enough to sit on the settings line: one
-   * button that steps play → loop → stop, and a stacked tempo stepper (arrow
-   * keys work on the number too). `active` is the cell key of the
+   * button that steps play → loop → stop, and a stacked tempo stepper whose
+   * number can be typed into. `active` lists the cells of the
    * note sounding now, so the fretboard can hold a highlight on it.
    */
   import { getContext, onDestroy, untrack } from "svelte";
-  import { cellKey } from "$lib/FretBoard.svelte";
   import Icon from "$lib/practice/Icon.svelte";
   import { MIN_BPM, MAX_BPM } from "$lib/practice/jam/state.js";
   import { createPositionLoop } from "./positionLoop.js";
 
-  /** @type {{ notes: Array<{ note: { midi: number } }>, active?: string|null }} */
+  /**
+   * `notes` in playing order, low to high; `cells` are the board cells each
+   * pitch sits in (one for a position, every one for the whole neck).
+   * @type {{ notes: Array<{ midi: number, cells: string[] }>, active?: string[]|null }}
+   */
   let { notes, active = $bindable(null) } = $props();
 
   const STORE = "fretwise.positionPlayer";
@@ -36,13 +39,15 @@
   const { player } = getContext("app");
   const loop = createPositionLoop({
     audio: player,
-    onStep: (step) => (active = step ? cellKey(notes[step.index]) : null),
+    onStep: (step) => (active = step ? notes[step.index].cells : null),
     onEnd: () => (mode = "idle"),
   });
 
   // A new position (or key, scale, tuning) stops whatever was playing.
   $effect(() => {
-    loop.setNotes(notes.map((note) => ({ midi: note.note.midi, source: { cells: [cellKey(note)] } })));
+    // One cell: light just that spot. Several: leave it to the board, which
+    // lights every place that pitch sits.
+    loop.setNotes(notes.map(({ midi, cells }) => ({ midi, source: cells.length === 1 ? { cells } : undefined })));
     untrack(() => {
       if (loop.playing) loop.stop();
       mode = "idle";
@@ -75,17 +80,32 @@
 
   const nudge = (delta) => (bpm = clamp(bpm + delta));
 
+  // The number is typeable. What's typed is a draft until Enter or leaving
+  // the box, then it's clamped to 40–200; Escape (or nothing usable) puts the
+  // tempo back. Up/Down still step by 10, or by 1 with Shift.
+  let draft = $state(null);
+  let field;
+
+  function commit() {
+    if (draft === null) return;
+    const typed = parseInt(draft, 10);
+    if (Number.isFinite(typed)) bpm = clamp(typed);
+    draft = null;
+  }
+
   function onKeydown(event) {
-    const step = { ArrowUp: 10, ArrowRight: 10, ArrowDown: -10, ArrowLeft: -10, PageUp: 10, PageDown: -10 }[event.key];
-    if (step) {
+    const dir = { ArrowUp: 1, ArrowDown: -1, PageUp: 1, PageDown: -1 }[event.key];
+    if (dir) {
       event.preventDefault();
-      nudge(step);
-    } else if (event.key === "Home") {
+      commit();
+      nudge(dir * (event.shiftKey && event.key.startsWith("Arrow") ? 1 : 10));
+    } else if (event.key === "Enter") {
       event.preventDefault();
-      bpm = MIN_BPM;
-    } else if (event.key === "End") {
-      event.preventDefault();
-      bpm = MAX_BPM;
+      commit();
+      field.select();
+    } else if (event.key === "Escape") {
+      draft = null;
+      field.blur();
     }
   }
 </script>
@@ -102,16 +122,27 @@
     <Icon name={NEXT[mode].icon} size={18} />
   </button>
   <div class="tempo">
-    <span
-      class="bpm"
-      role="spinbutton"
-      tabindex="0"
-      aria-label="Tempo in BPM"
-      aria-valuenow={bpm}
-      aria-valuemin={MIN_BPM}
-      aria-valuemax={MAX_BPM}
-      aria-valuetext="{bpm} BPM"
-      onkeydown={onKeydown}><b>{bpm}</b><span>BPM</span></span>
+    <label class="bpm">
+      <input
+        bind:this={field}
+        type="text"
+        inputmode="numeric"
+        maxlength="3"
+        autocomplete="off"
+        role="spinbutton"
+        aria-label="Tempo in BPM"
+        aria-valuenow={bpm}
+        aria-valuemin={MIN_BPM}
+        aria-valuemax={MAX_BPM}
+        aria-valuetext="{bpm} BPM"
+        title="Type a tempo ({MIN_BPM}–{MAX_BPM}), or use ↑/↓"
+        value={draft ?? String(bpm)}
+        oninput={(e) => (draft = e.currentTarget.value.replace(/\D/g, "").slice(0, 3))}
+        onfocus={(e) => e.currentTarget.select()}
+        onblur={commit}
+        onkeydown={onKeydown} />
+      <span aria-hidden="true">BPM</span>
+    </label>
     <span class="arrows">
       <button type="button" tabindex="-1" aria-label="10 BPM faster" title="10 BPM faster" onclick={() => nudge(10)}>
         <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 5l4-4 4 4" /></svg>
@@ -182,16 +213,23 @@
     justify-content: center;
     min-width: 40px;
     padding: 0 var(--space-1);
-    outline: none;
+    cursor: text;
   }
 
-  .bpm b {
+  .bpm input {
+    width: 3ch;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: center;
     font-family: var(--font-display);
     font-size: 16px;
     line-height: 18px;
     font-weight: 600;
     color: var(--ink);
     font-variant-numeric: tabular-nums;
+    outline: none;
+    cursor: text;
   }
 
   .bpm span {
