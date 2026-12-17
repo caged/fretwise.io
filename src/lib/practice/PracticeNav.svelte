@@ -6,6 +6,7 @@
     { href: "/practice/progressions", label: "Progressions" },
     { href: "/practice/triads", label: "Triads" },
     { href: "/practice/legato", label: "Legato" },
+    { href: "/practice/licks", label: "Licks" },
   ];
 </script>
 

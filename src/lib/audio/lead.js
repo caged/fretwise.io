@@ -1,7 +1,7 @@
 import { renderPluck } from "./pluck.js";
 
 /**
- * An electric lead guitar for legato: a bare plucked string (pluck.js, no
+ * An electric lead guitar for legato and licks: a bare plucked string (pluck.js, no
  * acoustic body) through an overdriven amp, a speaker cabinet, a little
  * slapback delay and the room.
  *
@@ -10,6 +10,8 @@ import { renderPluck } from "./pluck.js";
  * hammer-on or pull-off does not pluck again: it changes the pitch of the
  * voice that is already ringing on that string (its playback rate), so the
  * note carries on from the same vibration, the way a fretting finger does.
+ * Slides, bends and releases work the same way, gliding the rate instead
+ * of jumping it, and the notes of a chord ring together.
  * A hammer-on adds the soft knock of the finger landing on the fret; a
  * pull-off adds a quiet, dark flick, because pulling off does pluck the
  * string a little. A compressor before the overdrive holds the level up as
@@ -179,45 +181,89 @@ export function createLead({ ctx, master, room }, { volume = 0.5 } = {}) {
     src.stop(when + 0.04);
   }
 
+  /** Moves a ringing voice to a new pitch: at once, or gliding over `glide` seconds. */
+  function retune(voice, midi, t, glide = 0) {
+    const rate = rateFor(midi, voice.base);
+    const param = voice.source.playbackRate;
+    voice.used += (t - voice.since) * voice.rate;
+    voice.since = t;
+    param.cancelScheduledValues(t);
+    param.setValueAtTime(voice.rate, t);
+    if (glide > 0) param.linearRampToValueAtTime(rate, t + glide);
+    else param.setValueAtTime(rate, t);
+    voice.rate = rate;
+  }
+
+  /** Bends a voice up by `semitones`, reaching the top after `seconds`. */
+  function bend(voice, midi, semitones, t, seconds) {
+    const top = rateFor(midi + semitones, voice.base);
+    const param = voice.source.playbackRate;
+    // The finger takes a moment to push: the bend starts just after the attack.
+    const from = t + Math.min(0.04, seconds / 4);
+    param.setValueAtTime(voice.rate, from);
+    param.linearRampToValueAtTime(top, from + seconds);
+    voice.used += (from - voice.since) * voice.rate;
+    voice.since = from;
+    voice.rate = top;
+  }
+
   /**
    * Plays one note of a line.
    *
-   * @param {{ midi: number, string: number, how?: "pick"|"finger"|"hammer"|"pull" }} note
+   * `how` is how the note sounds: picked, plucked with a finger, hammered on,
+   * pulled off, slid into from the note ringing on its string, or a bend
+   * released back down. `bend` (semitones) bends it up after the attack,
+   * over `bendTime` seconds. A picked note mutes the other strings unless
+   * they are listed in `keep` (the other notes of a chord, or one held
+   * under it); a `tie` only carries the note on and plays nothing.
+   *
+   * @param {{ midi: number, string: number, how?: "pick"|"finger"|"hammer"|"pull"|"slide"|"release",
+   *   bend?: number, bendTime?: number, glide?: number, keep?: number[], tie?: boolean }} note
    * @param {number} [when] - AudioContext time
    */
   function play(note, when) {
+    if (note.tie) return;
     const t = Math.max(when ?? ctx.currentTime, ctx.currentTime);
     const how = note.how ?? "pick";
     const voice = voices.get(note.string);
 
-    if ((how === "hammer" || how === "pull") && voice && alive(voice, t)) {
-      // Same vibration, new length of string.
-      const rate = rateFor(note.midi, voice.base);
-      voice.used += (t - voice.since) * voice.rate;
-      voice.since = t;
-      voice.rate = rate;
-      voice.source.playbackRate.setValueAtTime(rate, t);
-      voice.layers.forEach((layer) => damp(layer, t, 0.02));
-      voice.layers = [];
-      if (how === "hammer") {
-        tap(t);
+    if (how !== "pick" && how !== "finger" && voice && alive(voice, t)) {
+      if (how === "slide" || how === "release") {
+        // The finger travels along the string (or lets the bend down): a glide, no new attack.
+        retune(voice, note.midi, t, note.glide ?? (how === "slide" ? 0.06 : 0.1));
       } else {
-        // Pulling off flicks the string: a little fresh, dark energy at the new pitch.
-        voice.layers.push(startSource(note.midi, t, 0.28, 2200));
+        // Same vibration, new length of string.
+        retune(voice, note.midi, t);
+        voice.layers.forEach((layer) => damp(layer, t, 0.02));
+        voice.layers = [];
+        if (how === "hammer") {
+          tap(t);
+        } else {
+          // Pulling off flicks the string: a little fresh, dark energy at the new pitch.
+          voice.layers.push(startSource(note.midi, t, 0.28, 2200));
+        }
       }
+      if (note.bend) bend(voice, note.midi, note.bend, t, note.bendTime ?? 0.2);
       return;
     }
 
-    // A new pick (or a slur with nothing ringing to slur from) mutes everything else.
-    voices.forEach((v) => {
+    // A new pick (or a slur with nothing ringing to slur from) mutes everything
+    // else, but the rest of a chord, and a note held under it, ring on.
+    const keep = new Set(note.keep ?? []);
+    voices.forEach((v, string) => {
+      if (keep.has(string)) return;
       damp(v, t);
       v.layers.forEach((layer) => damp(layer, t));
+      voices.delete(string);
     });
-    voices.clear();
+    if (voice && keep.has(note.string)) {
+      damp(voice, t);
+      voices.delete(note.string);
+    }
     const gain = how === "pick" ? 1 : how === "finger" ? 0.9 : 0.7;
     const tone = how === "pick" ? null : how === "finger" ? 4200 : 2600;
     const node = startSource(note.midi, t, gain, tone);
-    voices.set(note.string, {
+    const fresh = {
       ...node,
       base: note.midi,
       layers: [],
@@ -225,7 +271,9 @@ export function createLead({ ctx, master, room }, { volume = 0.5 } = {}) {
       used: 0,
       since: t,
       rate: 1,
-    });
+    };
+    voices.set(note.string, fresh);
+    if (note.bend) bend(fresh, note.midi, note.bend, t, note.bendTime ?? 0.2);
   }
 
   /**
