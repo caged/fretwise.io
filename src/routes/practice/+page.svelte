@@ -27,6 +27,13 @@
   <h1 class="fw-display">Practice</h1>
 </section>
 
+<a class="fw-option card routine" href="/practice/routine">
+  <span class="title">Today's routine</span>
+  <span class="fw-muted">Legato, triads, then a progression built from them, on a clock. A new key every day, and your tempos logged.</span>
+</a>
+
+<h2 class="fw-label section">On demand</h2>
+
 <ul class="pages">
   {#each pages as item (item.href)}
     <li>
@@ -43,11 +50,19 @@
     padding-top: var(--space-12);
   }
 
+  .routine {
+    margin-top: var(--space-8);
+  }
+
+  .section {
+    margin: var(--space-12) 0 0;
+  }
+
   .pages {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
     gap: var(--space-4);
-    margin: var(--space-8) 0 0;
+    margin: var(--space-4) 0 0;
     padding: 0;
     list-style: none;
   }

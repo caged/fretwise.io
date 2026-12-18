@@ -29,6 +29,7 @@
     MAX_BPM,
   } from "$lib/practice/jam/state.js";
   import { rowTracker } from "$lib/practice/jam/rows.js";
+  import { reportTempo } from "$lib/practice/routine/run.svelte.js";
 
   const { player } = getContext("app");
 
@@ -116,6 +117,10 @@
 
   $effect(() => transport?.setBars(session.bars));
   $effect(() => transport?.setTempo(state.bpm));
+  // While a routine runs, it logs the tempo this page is at.
+  $effect(() => {
+    if (ready) reportTempo("progressions", state.bpm);
+  });
   $effect(() => transport?.setClick(click));
 
   // Any change in the top bar stops the music and goes back to the first bar.

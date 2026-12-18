@@ -11,6 +11,8 @@ import {
   buildDrill,
   chordName,
   cycleOfFourths,
+  keyTonic,
+  keyTriads,
   nearest,
   playableInversion,
   triadShape,
@@ -200,5 +202,40 @@ describe("barEvents", () => {
 
   it("strikes once and lets it ring", () => {
     expect(barEvents(voicing, "hold")).toHaveLength(1);
+  });
+});
+
+describe("Through the key", () => {
+  it("lists the key's seven triads, spelled the friendly way", () => {
+    expect(keyTriads("A", "minor")).toEqual(["Am", "Bdim", "C", "Dm", "Em", "F", "G"]);
+    expect(keyTriads("C", "major")).toEqual(["C", "Dm", "Em", "F", "G", "Am", "Bdim"]);
+    // C# major would need E# and B#; D♭ major doesn't.
+    expect(keyTonic("C#", "major")).toBe("Db");
+    expect(keyTonic("C#", "minor")).toBe("C#");
+  });
+
+  it("plays the key's triads to the octave on one string set and back", () => {
+    const bars = buildDrill({ drill: "key", root: "A", quality: "minor", set: STRING_SETS[0].id, inversion: "root" });
+    expect(bars.map((b) => b.chord)).toEqual(["Am", "Bdim", "C", "Dm", "Em", "F", "G", "Am", "G", "F", "Em", "Dm", "C", "Bdim"]);
+    bars.forEach((b) => expect(b.voicing.set).toBe(STRING_SETS[0].id));
+  });
+
+  it("climbs straight up the neck while there is room", () => {
+    const bars = buildDrill({ drill: "key", root: "C", quality: "major", set: "Strings 5–3", inversion: "first" });
+    const mid = (v) => v.frets.reduce((a, f) => a + f, 0) / 3;
+    for (let i = 1; i < 7; i++) expect(mid(bars[i].voicing)).toBeGreaterThan(mid(bars[i - 1].voicing));
+  });
+
+  it("works in every key, string set and inversion", () => {
+    for (const root of ["C", "C#", "Eb", "F#", "Ab", "B"]) {
+      for (const set of STRING_SETS) {
+        for (const inversion of ["root", "first", "second"]) {
+          for (const quality of ["minor", "major"]) {
+            const bars = buildDrill({ drill: "key", root, quality, set: set.id, inversion });
+            expect(bars.length, `${root} ${quality} ${set.id} ${inversion}`).toBe(14);
+          }
+        }
+      }
+    }
   });
 });

@@ -6,7 +6,7 @@
   import TopBar from "../TopBar.svelte";
   import Picker from "./Picker.svelte";
   import VoicingGlyph from "./VoicingGlyph.svelte";
-  import Dice from "./Dice.svelte";
+  import DiceButton from "../DiceButton.svelte";
   import { ROOTS, prettyName } from "../../theory.js";
   import { PRESETS, GENRES, presetById, progressionChords, keyFor } from "../progressions.js";
   import { VOICING_STYLES, STYLE_TITLES } from "../voicings.js";
@@ -14,12 +14,6 @@
   import { PLAY_MODES } from "./state.js";
 
   let { state = $bindable(), onreroll } = $props();
-
-  let dice;
-  function reroll() {
-    dice?.roll();
-    onreroll();
-  }
 
   const preset = $derived(presetById(state.preset));
   const keyName = $derived(prettyName(keyFor(state.key, preset).tonic));
@@ -75,38 +69,10 @@
 {/snippet}
 
 <TopBar>
-  <button type="button" class="round" aria-label="Random key and progression" title="Random key and progression" onclick={reroll}>
-    <Dice bind:this={dice} />
-  </button>
+  <DiceButton label="Random key and progression" onroll={onreroll} />
   <Picker label="Key" value={keyName} groups={keyGroups} />
   <Picker label="Progression" value={preset.title} groups={progressionGroups} columns={3} />
   <Picker label="Voicing" value={STYLE_TITLES[state.style]} groups={voicingGroups} glyph={voicingGlyph} />
   <Picker label="Play" value={playTitle} groups={playGroups} columns={3} />
 </TopBar>
 
-<style>
-  .round {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    box-sizing: border-box;
-    padding: 0;
-    border-radius: 50%;
-    border: 1px solid var(--line);
-    background: #f1ece3;
-    color: var(--ink);
-    cursor: pointer;
-    flex: none;
-  }
-
-  .round:hover {
-    border-color: var(--line-control);
-  }
-
-  .round:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-</style>
