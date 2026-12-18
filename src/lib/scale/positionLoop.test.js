@@ -66,7 +66,15 @@ describe("createPositionLoop", () => {
     loop.setBpm(120);
     loop.start();
     advance(4);
-    expect(played.slice(0, 7).map((n) => n.midi)).toEqual([60, 62, 64, 62, 60, 62, 64]);
+    expect(played.slice(0, 7).map((n) => n.midi)).toEqual([
+      60,
+      62,
+      64,
+      62,
+      60,
+      62,
+      64,
+    ]);
     const gaps = played.slice(1, 6).map((n, i) => n.when - played[i].when);
     gaps.forEach((gap) => expect(gap).toBeCloseTo(0.5));
   });
@@ -94,6 +102,51 @@ describe("createPositionLoop", () => {
     expect(onEnd).toHaveBeenCalledOnce();
     expect(steps.at(-1)).toBe(null);
     expect(audio.stop).not.toHaveBeenCalled();
+  });
+
+  it("turns a single trip into a loop mid-trip without a break", () => {
+    const { loop, played, onEnd, advance } = rig();
+    loop.setNotes(notes);
+    loop.setBpm(120);
+    loop.setLoop(false);
+    loop.start();
+    advance(1);
+    loop.setLoop(true);
+    advance(4);
+    expect(played.slice(0, 8).map((n) => n.midi)).toEqual([
+      60,
+      62,
+      64,
+      62,
+      60,
+      62,
+      64,
+      62,
+    ]);
+    expect(onEnd).not.toHaveBeenCalled();
+    expect(loop.playing).toBe(true);
+  });
+
+  it.each([
+    ["just after the last note is scheduled", 0.05],
+    ["while it waits out the last beat", 0.45],
+  ])("keeps going when switched to a loop %s", (_, wait) => {
+    const { loop, played, onEnd, advance } = rig();
+    loop.setNotes(notes);
+    loop.setBpm(120);
+    loop.setLoop(false);
+    loop.start();
+    // Every note of the trip is on the clock; it is only waiting to end.
+    while (played.length < 5) advance(0.025);
+    advance(wait);
+    loop.setLoop(true);
+    advance(3);
+    const heard = played.map((n) => n.midi);
+    expect(heard.slice(0, 8)).toEqual([60, 62, 64, 62, 60, 62, 64, 62]);
+    const gaps = played.slice(1, 8).map((n, i) => n.when - played[i].when);
+    gaps.forEach((gap) => expect(gap).toBeCloseTo(0.5));
+    expect(onEnd).not.toHaveBeenCalled();
+    expect(loop.playing).toBe(true);
   });
 
   it("does nothing without notes", () => {

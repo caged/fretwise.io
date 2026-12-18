@@ -20,14 +20,15 @@
    * pulses exactly those spots, as a click on the board or playing a position
    * does; anything else (the scale, a chord) pulses every place that exact
    * pitch sits, or only the ones inside the chosen position when there are some.
-   * `active` (a cellKey) holds a ring on one note, the one a looping player
-   * is sounding now.
+   * `active` (a cellKey, or a list of them) holds a ring on the note a
+   * looping player is sounding now.
    *
    * For the keyboard the board is one tab stop (a roving tabindex): arrow
    * keys move along a string or across strings, Home and End jump to the
    * open string and the last fret, Enter or Space plays.
    */
   let { fretData, label = "Fretboard", active = null } = $props();
+  const activeCells = $derived(new Set([active ?? []].flat()));
 
   const INLAYS = { 3: 1, 5: 1, 7: 1, 9: 1, 12: 2, 15: 1, 17: 1, 19: 1, 21: 1, 24: 2 };
 
@@ -123,7 +124,7 @@
               type="button"
               tabindex={cellKey(note) === stopKey ? 0 : -1}
               class="fw-dot note {dotClass(note)}"
-              class:is-playing={active === cellKey(note)}
+              class:is-playing={activeCells.has(cellKey(note))}
               data-midi={note.note.midi}
               data-cell={cellKey(note)}
               aria-label={noteLabel(note)}

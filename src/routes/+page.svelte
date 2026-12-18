@@ -1,18 +1,15 @@
 <script>
-  import { getContext } from "svelte";
-  import { backOut } from "svelte/easing";
-  import { scale as scaleIn } from "svelte/transition";
   import { page } from "$app/state";
-  import { Note, Scale } from "tonal";
+  import { Scale } from "tonal";
   import { tunings } from "$lib";
   import { replaceQuery } from "$lib/url.js";
   import frets from "../frets";
   import { getChordVariations } from "$frets/chordFingerings.js";
   import { cagedPositionMapping } from "$frets/system/patterns.js";
   import { oneBox } from "$frets/utils.js";
-  import FretBoard from "$lib/FretBoard.svelte";
+  import FretBoard, { cellKey } from "$lib/FretBoard.svelte";
   import PositionPlayer from "$lib/scale/PositionPlayer.svelte";
-  import Button from "$lib/ui/Button.svelte";
+  import { wholeNeck } from "$lib/scale/wholeNeck.js";
   import ChordCard from "$lib/ui/ChordCard.svelte";
   import NoteDots from "$lib/ui/NoteDots.svelte";
   import SectionHeader from "$lib/ui/SectionHeader.svelte";
@@ -43,7 +40,6 @@
   ];
   const FRET_COUNT = 16; // open string plus 15 frets
 
-  const { player } = getContext("app");
   const params = page.url.searchParams;
 
   // State lives in the URL so any view can be shared or bookmarked.
@@ -114,7 +110,15 @@
         ),
   );
 
-  // The note the position player is sounding, held lit on the board.
+  // What the player plays: the picked position, or with "All" (or a scale
+  // with no positions) the whole neck from the lowest root to the highest.
+  const playerNotes = $derived(
+    positionNotes.length
+      ? positionNotes.map((note) => ({ midi: note.note.midi, cells: [cellKey(note)] }))
+      : wholeNeck(fretData),
+  );
+
+  // The note the player is sounding, held lit on the board.
   let activeCell = $state(null);
 
   const triads = $derived(diminishedLast(scaleTriads(scaleObj)));
@@ -130,13 +134,6 @@
   $effect(() => {
     replaceQuery({ tuning, key, scale, system: activeSystem, position: activePosition });
   });
-
-  function playScale() {
-    const notes = Scale.get(`${key}3 ${scale}`).notes;
-    const midi = notes.map((n) => Note.midi(n)).filter((m) => m !== null);
-    if (!midi.length) return;
-    player.play([...midi, midi[0] + 12], 280);
-  }
 </script>
 
 <svelte:head>
@@ -147,9 +144,6 @@
 <section class="fw-hero hero">
   <div class="fw-hero__main">
     <h1 class="fw-display">{title}</h1>
-    <div class="hero-action">
-      <Button variant="primary" size="lg" onclick={playScale}>Play this scale</Button>
-    </div>
   </div>
   <NoteDots notes={scaleObj.notes} intervals={scaleObj.intervals} />
 </section>
@@ -164,14 +158,9 @@
       <span class="fw-label" id="position-label">Position</span>
       <Segmented options={positionOptions} bind:value={position} label="{activeSystem} position" />
     </div>
-    {#if positionNotes.length}
-      <div
-        class="position-player"
-        in:scaleIn={{ start: 0.6, duration: 260, easing: backOut }}
-        out:scaleIn={{ start: 0.6, duration: 160 }}>
-        <PositionPlayer notes={positionNotes} bind:active={activeCell} />
-      </div>
-    {/if}
+  {/if}
+  {#if playerNotes.length}
+    <PositionPlayer notes={playerNotes} bind:active={activeCell} />
   {/if}
 </form>
 
@@ -213,10 +202,6 @@
     padding-top: var(--space-16);
   }
 
-  .hero-action {
-    padding-top: var(--space-2);
-  }
-
   .settings {
     display: flex;
     flex-wrap: wrap;
@@ -226,10 +211,6 @@
     padding: var(--space-6) 0;
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
-  }
-
-  .position-player {
-    transform-origin: left center;
   }
 
   .board {
