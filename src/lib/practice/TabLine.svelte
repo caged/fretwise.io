@@ -9,7 +9,13 @@
    * (`{ bar, slots }`, slots 0–8), or null.
    */
   import { prettyName } from "../theory.js";
-  
+  import { LEFT, FOOT, stringY, bottomOf } from "./tab/staff.js";
+  import TabStaff from "./tab/TabStaff.svelte";
+  import TabFret from "./tab/TabFret.svelte";
+  import TabChord from "./tab/TabChord.svelte";
+  import TabNow from "./tab/TabNow.svelte";
+  import TabPlayhead from "./tab/TabPlayhead.svelte";
+
   let {
     bars = [],
     playhead = null,
@@ -18,55 +24,39 @@
     fit = false,
   } = $props();
 
-  const LEFT = 34;
   const BAR_W = 276;
   const SLOT_X = 22;
   const SLOT_W = 33.7;
   const TOP = 50;
-  const GAP = 15;
-  const STRINGS = 6;
-  const BOTTOM = TOP + (STRINGS - 1) * GAP;
   /** Height of the drawing: the staff plus a little room under it. */
-  const HEIGHT = BOTTOM + 14;
+  const HEIGHT = bottomOf(TOP) + FOOT;
 
   const width = $derived(LEFT + bars.length * BAR_W + 2);
   const right = $derived(LEFT + bars.length * BAR_W);
 
-  const yFor = (string) => TOP + (STRINGS - 1 - string) * GAP;
   const barX = (i) => LEFT + i * BAR_W;
   const slotX = (i, slot) => barX(i) + SLOT_X + slot * SLOT_W;
 
   const local = $derived(playhead ? bars.findIndex((b) => b.index === playhead.bar) : -1);
   const playX = $derived(local >= 0 ? slotX(local, 0) + playhead.slots * SLOT_W : null);
-
 </script>
 
 <div class="tab-scroll" class:fit>
 <div class="tab-line">
   <svg viewBox="0 0 {width} {HEIGHT}" role="img" aria-label={label} style={fit ? undefined : `max-width: ${(width / 1140) * 100}%`}>
     {#if local >= 0}
-      <rect class="now" x={barX(local) + 1} y="2" width={BAR_W - 2} height={HEIGHT - 4} rx="8" />
+      <TabNow x={barX(local)} width={BAR_W} height={HEIGHT} />
     {/if}
 
-    {#each Array(STRINGS) as _, s (s)}
-      <line class="string" x1={LEFT} y1={TOP + s * GAP} x2={right} y2={TOP + s * GAP} />
-    {/each}
-    <text class="tab-letter" x="14" y="72">T</text>
-    <text class="tab-letter" x="14" y="92">A</text>
-    <text class="tab-letter" x="14" y="112">B</text>
-
-    {#each Array(bars.length + 1) as _, i (i)}
-      <line class="barline" x1={barX(i)} y1={TOP} x2={barX(i)} y2={BOTTOM} />
-    {/each}
+    <TabStaff top={TOP} {right} barlines={Array.from({ length: bars.length + 1 }, (_, i) => barX(i))} />
 
     {#each bars as bar, i (bar.index)}
-      <text class="chord" class:is-now={i === local} x={barX(i) + 14} y="24">{prettyName(bar.chord)}</text>
+      <TabChord x={barX(i) + 14} name={prettyName(bar.chord)} now={i === local} />
 
       {#each bar.events as event, e (e)}
         {@const x = slotX(i, event.slot)}
         {#each event.notes as note (note.string)}
-          <rect class="knockout" class:on-now={i === local} x={x - 4.5 - (note.fret > 9 ? 3 : 0)} y={yFor(note.string) - 5.5} width={9 + (note.fret > 9 ? 6 : 0)} height="11" />
-          <text class="fret" x={x} y={yFor(note.string) + 4}>{note.fret}</text>
+          <TabFret {x} y={stringY(TOP, note.string)} fret={note.fret} now={i === local} />
         {/each}
         {#if event.dir === "down"}
           <path class="arrow" d="M{x} 28V38M{x - 3} 35L{x} 38L{x + 3} 35" />
@@ -77,8 +67,7 @@
     {/each}
 
     {#if playX !== null}
-      <line class="playhead" x1={playX} y1="6" x2={playX} y2={HEIGHT - 6} />
-      <path class="playhead-cap" d="M{playX - 5} 4h10l-5 6z" />
+      <TabPlayhead x={playX} height={HEIGHT} />
     {/if}
   </svg>
 
@@ -117,72 +106,12 @@
     overflow: visible;
   }
 
-  .now {
-    fill: var(--accent-soft);
-  }
-
-  .string {
-    stroke: var(--line-strong);
-    stroke-width: 1;
-  }
-
-  .barline {
-    stroke: var(--line-control);
-    stroke-width: 1;
-  }
-
-  .tab-letter {
-    fill: var(--ink-muted);
-    font-family: var(--font-display);
-    font-size: 13px;
-    font-weight: 600;
-    text-anchor: middle;
-  }
-
-  .chord {
-    fill: var(--ink);
-    font-family: var(--font-display);
-    font-size: 17px;
-    font-weight: 600;
-  }
-
-  .chord.is-now {
-    fill: var(--accent-ink);
-  }
-
-
-  .knockout {
-    fill: var(--tab-ground, var(--surface));
-  }
-
-  .knockout.on-now {
-    fill: var(--accent-soft);
-  }
-
-  .fret {
-    fill: var(--ink);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 500;
-    text-anchor: middle;
-  }
-
   .arrow {
     stroke: var(--ink-body);
     stroke-width: 1.25;
     fill: none;
     stroke-linecap: round;
     stroke-linejoin: round;
-  }
-
-
-  .playhead {
-    stroke: var(--accent);
-    stroke-width: 2;
-  }
-
-  .playhead-cap {
-    fill: var(--accent);
   }
 
   .seek {

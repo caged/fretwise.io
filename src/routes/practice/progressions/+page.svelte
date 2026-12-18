@@ -16,7 +16,7 @@
   import TabLine from "$lib/practice/TabLine.svelte";
   import JamBar from "$lib/practice/jam/JamBar.svelte";
   import JamChords from "$lib/practice/jam/JamChords.svelte";
-  import JamPlayer from "$lib/practice/jam/JamPlayer.svelte";
+  import PlayerPanel from "$lib/practice/player/PlayerPanel.svelte";
   import {
     DEFAULTS,
     fromParams,
@@ -25,6 +25,8 @@
     reroll,
     sessionSettings,
     clampBpm,
+    MIN_BPM,
+    MAX_BPM,
   } from "$lib/practice/jam/state.js";
   import { rowTracker } from "$lib/practice/jam/rows.js";
 
@@ -208,7 +210,7 @@
         <h1 class="visually-hidden">{title}</h1>
         <div class="top" style="padding-left: {(34 / (36 + (playingLine?.bars.length ?? 4) * 276)) * 100}%">
           <JamChords bars={passBars} {current} beat={countingIn ? -1 : beat} onseek={seek} />
-          <JamPlayer bind:bpm={state.bpm} bind:click {playing} {beat} countIn={countingIn} onplay={toggle} />
+          <PlayerPanel bind:bpm={state.bpm} bind:click {playing} {beat} countIn={countingIn} min={MIN_BPM} max={MAX_BPM} onplay={toggle} />
         </div>
         <div class="tab">
           <!-- A new key or progression swaps the rows at once; only playing moves them. -->

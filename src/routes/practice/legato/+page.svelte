@@ -1,10 +1,10 @@
 <script>
   import { getContext, onMount, tick } from "svelte";
   import { ROOTS, ordinal, prettyName } from "$lib/theory.js";
-  import Icon from "$lib/practice/Icon.svelte";
-  import PracticeNav from "$lib/practice/PracticeNav.svelte";
-  import Segmented from "$lib/ui/Segmented.svelte";
+  import TopBar from "$lib/practice/TopBar.svelte";
+  import Picker from "$lib/practice/jam/Picker.svelte";
   import LegatoTab from "$lib/practice/legato/LegatoTab.svelte";
+  import PlayerPanel from "$lib/practice/player/PlayerPanel.svelte";
   import { createLoop } from "$lib/practice/legato/loop.js";
   import { practiceKeys } from "$lib/practice/keys.js";
   import {
@@ -57,8 +57,18 @@
   const beat = $derived(position ? Math.floor(position.beat) : -1);
   const pendingTempo = $derived(playing && position && position.bpm !== bpm);
 
-  const scaleOptions = SCALES.map((s) => ({ value: s.id, label: s.title }));
-  const techniqueOptions = TECHNIQUES.map((t) => ({ value: t.id, label: t.title }));
+  // ---- the top bar's pickers ----
+
+  const workoutGroups = $derived([
+    { options: WORKOUTS.map((w) => ({ id: w.id, title: w.title, sub: w.blurb })), selected: workoutId, onselect: (id) => (workoutId = id) },
+  ]);
+  const keyGroups = $derived([
+    { options: ROOTS.map((root) => ({ id: root, title: prettyName(root) })), selected: tonic, onselect: (id) => (tonic = id) },
+  ]);
+  const scaleGroups = $derived([{ options: SCALES, selected: scale, onselect: (id) => (scale = id) }]);
+  const techniqueGroups = $derived([
+    { options: TECHNIQUES.map((t) => ({ id: t.id, title: t.title, sub: t.blurb })), selected: technique, onselect: (id) => (technique = id) },
+  ]);
 
   // ---- remembering where you got to ----
 
@@ -95,7 +105,6 @@
 
   const stepUp = () => setTempo(bpm + STEP);
   const stepDown = () => setTempo(bpm - STEP);
-  const restart = () => setTempo(LADDER.start);
 
   // ---- playback ----
 
@@ -151,7 +160,7 @@
 
   function toggle() {
     if (loop.playing) {
-      loop.stop();
+      loop.pause();
       playing = false;
       position = null;
     } else {
@@ -185,178 +194,160 @@
 </script>
 
 <svelte:head>
-  <title>Legato practice · Fretwise</title>
+  <title>Legato · Fretwise</title>
 </svelte:head>
 
 <svelte:window onkeydown={handleKeys} />
 
-<PracticeNav />
+<div class="page">
+  <TopBar>
+    {#if WORKOUTS.length > 1}
+      <Picker label="Exercise" value={workout.title} groups={workoutGroups} />
+    {/if}
+    <Picker label="Key" value={prettyName(tonic)} groups={keyGroups} />
+    <Picker label="Scale" value={SCALES.find((s) => s.id === scale).title} groups={scaleGroups} />
+    <Picker label="Technique" value={techniqueInfo.title} groups={techniqueGroups} />
+  </TopBar>
 
-<section class="hero">
-  <h1 class="fw-display">Legato</h1>
-  <p class="fw-lead">
-    Pattern 1 three times, then Pattern 2 once, over a backing band. Step up 10 BPM once it's smooth.
-    Works in any key.
-  </p>
-</section>
-
-{#if WORKOUTS.length > 1}
-<section class="pick" aria-labelledby="exercise-title">
-  <h2 id="exercise-title">Exercise</h2>
-  <div class="exercises">
-    {#each WORKOUTS as option (option.id)}
-      <button
-        type="button"
-        class="fw-option"
-        aria-pressed={workoutId === option.id}
-        onclick={() => (workoutId = option.id)}>
-        <span class="option-head">
-          <span class="option-title">{option.title}</span>
-        </span>
-        <span class="fw-tag">{option.tag}</span>
-        <span class="fw-muted">{option.blurb}</span>
-      </button>
-    {/each}
-  </div>
-</section>
-{/if}
-
-<section class="settings" aria-label="Key and technique">
-  <div class="fw-field">
-    <label for="legato-key">Key</label>
-    <select id="legato-key" class="fw-select" bind:value={tonic}>
-      {#each ROOTS as root (root)}
-        <option value={root}>{prettyName(root)}</option>
-      {/each}
-    </select>
-  </div>
-  <div class="setting">
-    <span class="fw-label">Scale</span>
-    <Segmented options={scaleOptions} bind:value={scale} label="Scale" />
-  </div>
-  <div class="setting">
-    <span class="fw-label">Technique</span>
-    <Segmented options={techniqueOptions} bind:value={technique} label="Technique" />
-  </div>
-  <p class="fw-muted settings-note">
-    {keyName}, three notes per string from the {ordinal(rootFret(tonic))} fret on the low {STRING_NAMES[0]} ({fretRange}).
-    {techniqueInfo.blurb}
-  </p>
-</section>
-
-<div class="transport" role="group" aria-label="Playback">
-  <div class="transport-main">
-    <button type="button" class="fw-play" aria-label={playing ? "Stop" : "Play"} onclick={toggle}>
-      <Icon name={playing ? "stop" : "play"} size={22} />
-    </button>
-    <div class="where" aria-live="polite">
-      <span class="where-bar">
-        {#if currentBar}
-          Pattern {currentBar.pattern + 1}{#if currentBar.reps > 1}<span class="rep"> · {currentBar.rep + 1} of {currentBar.reps}</span>{/if}
-        {:else if position?.countIn}Count-in{:else}{workout.title}{/if}
-      </span>
-    </div>
-    <div class="beats" aria-hidden="true">
-      {#each Array(4) as _, i (i)}
-        <span class="beat" class:is-on={i === beat} class:is-count={position?.countIn && i === beat}></span>
-      {/each}
-    </div>
-  </div>
-
-  <div class="tempo" role="group" aria-label="Tempo">
-    <button type="button" class="cs-btn cs-btn--secondary step" aria-label="Slower by {STEP} BPM" onclick={stepDown} disabled={bpm <= MIN_BPM}>−{STEP}</button>
-    <div class="bpm" aria-live="polite">
-      <span class="bpm-value">{bpm}</span>
-      <span class="fw-muted">BPM{#if pendingTempo} · next bar{/if}</span>
-    </div>
-    <button type="button" class="cs-btn cs-btn--secondary step" aria-label="Faster by {STEP} BPM" onclick={stepUp} disabled={bpm >= MAX_BPM}>+{STEP}</button>
-  </div>
-
-  <div class="toggles">
-    <label class="mix-label">
-      <span class="fw-muted">Backing</span>
-      <input class="fw-range mix" type="range" min="0" max="0.6" step="0.05" aria-label="Backing volume" bind:value={mix} />
-    </label>
-    <button type="button" class="fw-toggle" aria-pressed={click} onclick={() => (click = !click)}><Icon name="metronome" /> Click</button>
-    <button type="button" class="fw-toggle" aria-pressed={countIn} onclick={() => (countIn = !countIn)}><Icon name="timer" /> Count-in</button>
-  </div>
-</div>
-
-<div class="ladder">
-  <span class="fw-muted">Start at <strong>{LADDER.start}</strong></span>
-  {#if bpm !== LADDER.start}
-    <button type="button" class="cs-btn cs-btn--link" onclick={restart}>Back to {LADDER.start} BPM</button>
-  {/if}
-  <span class="fw-muted keys">Space plays and stops · + and − change the tempo</span>
-</div>
-
-<div class="body">
-  <section class="tab" aria-labelledby="tab-title" bind:this={tabEl}>
-    <div class="tab-head">
-      <h2 id="tab-title">{workout.title} in {keyName}</h2>
-      <span class="fw-muted">{techniqueInfo.title}</span>
-    </div>
-    {#each built.patterns as pattern, i (pattern.number)}
-      <div class="line" class:is-now={i === lineIndex} data-line={i}>
-        <h3 class="line-title">Pattern {pattern.number} <span class="fw-muted">{pattern.title}</span></h3>
-        <LegatoTab
-          bars={pattern.bars}
-          playhead={i === lineIndex && position ? { bar: currentBar.tabIndex, beat: position.beat } : null}
-          label={lineLabel(pattern)} />
+  <div class="stage-scroll">
+    <div class="stage">
+      <div class="top">
+        <div class="heading">
+          <h1>{workout.title} <span>in {keyName}</span></h1>
+          <p class="fw-muted">
+            Three notes per string from the {ordinal(rootFret(tonic))} fret on the low {STRING_NAMES[0]} ({fretRange}).
+            {techniqueInfo.blurb}
+          </p>
+        </div>
+        <PlayerPanel
+          bind:bpm={() => bpm, setTempo}
+          bind:click
+          bind:countInOn={countIn}
+          {playing}
+          {beat}
+          countIn={Boolean(position?.countIn)}
+          step={STEP}
+          min={MIN_BPM}
+          max={MAX_BPM}
+          hint={pendingTempo ? "next bar" : ""}
+          onplay={toggle}>
+          {#snippet extra()}
+            <label class="mix-label">
+              <span class="fw-muted">Backing</span>
+              <input class="fw-range mix" type="range" min="0" max="0.6" step="0.05" aria-label="Backing volume" bind:value={mix} />
+            </label>
+          {/snippet}
+        </PlayerPanel>
       </div>
-    {/each}
-  </section>
 
-  <aside class="notes" aria-label="How to play it">
-    <div class="legend">
-      <h3>Reading the tab</h3>
-      <dl>
-        <dt><em>h</em></dt>
-        <dd>Hammer on: fret the higher note without picking.</dd>
-        <dt><em>p</em></dt>
-        <dd>Pull off: flick the finger off to sound the lower note.</dd>
-        {#if technique === "alternate"}
-          <dt>
-            <svg viewBox="0 0 12 10" width="12" aria-label="Downstroke"><path d="M2 9V2H10V9" /></svg>
-            <svg viewBox="0 0 12 10" width="12" aria-label="Upstroke"><path d="M2.5 1L6 9L9.5 1" /></svg>
-          </dt>
-          <dd>Downstroke and upstroke.</dd>
-        {:else if technique === "hybrid"}
-          <dt><svg viewBox="0 0 12 10" width="12" aria-label="Pick"><path d="M2 9V2H10V9" /></svg> <em class="m">m</em></dt>
-          <dd>Pick, or pluck with your middle finger.</dd>
-        {/if}
-        <dt><span class="trip">3</span> <span class="trip">6</span></dt>
-        <dd>Triplets and sextuplets: three notes in the time of two, six in the time of four.</dd>
-      </dl>
-    </div>
-    <div class="tips">
-      <h3>Tips</h3>
-      <ul>
-        {#each workout.tips as tip (tip)}
-          <li>{tip}</li>
+      <section class="tab" aria-label="Tab" bind:this={tabEl}>
+        {#each built.patterns as pattern, i (pattern.number)}
+          <div class="line" class:is-now={i === lineIndex} data-line={i}>
+            <h2 class="line-title">Pattern {pattern.number}</h2>
+            <LegatoTab
+              bars={pattern.bars}
+              reps={pattern.reps}
+              rep={i === lineIndex ? currentBar.rep : -1}
+              playhead={i === lineIndex && position ? { bar: currentBar.tabIndex, beat: position.beat } : null}
+              label={lineLabel(pattern)} />
+          </div>
         {/each}
-      </ul>
+      </section>
+
+      <aside class="notes" aria-label="How to play it">
+        <div class="legend">
+          <h3>Reading the tab</h3>
+          <dl>
+            {#if technique === "alternate"}
+              <dt>
+                <svg viewBox="0 0 12 10" width="12" aria-label="Downstroke"><path d="M2 9V2H10V9" /></svg>
+                <svg viewBox="0 0 12 10" width="12" aria-label="Upstroke"><path d="M2.5 1L6 9L9.5 1" /></svg>
+              </dt>
+              <dd>Downstroke and upstroke.</dd>
+            {:else if technique === "hybrid"}
+              <dt><svg viewBox="0 0 12 10" width="12" aria-label="Pick"><path d="M2 9V2H10V9" /></svg> <em class="m">m</em></dt>
+              <dd>Pick, or pluck with your middle finger.</dd>
+            {/if}
+            <dt><span class="trip">3</span> <span class="trip">6</span></dt>
+            <dd>Triplets and sextuplets: three notes in the time of two, six in the time of four.</dd>
+          </dl>
+        </div>
+        <div class="tips">
+          <h3>Tips</h3>
+          <ul>
+            {#each workout.tips as tip (tip)}
+              <li>{tip}</li>
+            {/each}
+          </ul>
+        </div>
+      </aside>
     </div>
-  </aside>
+  </div>
 </div>
 
 <style>
-  .hero {
-    padding-top: var(--space-12);
+  .page {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    max-width: 720px;
+    min-height: 100vh;
+    /* The jam page's ground: halfway between the subtle gray and white. */
+    --tab-ground: color-mix(in srgb, var(--surface-subtle) 50%, var(--surface));
+    background: var(--tab-ground);
   }
 
-  h2 {
+  .stage-scroll {
+    flex: 1 1 auto;
+    padding: var(--space-6) var(--space-12) var(--space-12);
+  }
+
+  .stage {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    max-width: 1480px;
+    margin: 0 auto;
+  }
+
+  /* The player floats: it stays at the top of the window as the tab scrolls. */
+  .top {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-6);
+    margin: calc(-1 * var(--space-6)) 0 0;
+    padding: var(--space-6) 0 var(--space-4);
+    background: var(--tab-ground);
+  }
+
+  .heading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    max-width: 560px;
+  }
+
+  h1 {
     margin: 0;
     font-family: var(--font-display);
-    font-size: 22px;
-    line-height: 24px;
+    font-size: 28px;
+    line-height: 32px;
     font-weight: 600;
     letter-spacing: -0.5px;
     color: var(--ink);
+  }
+
+  h1 span {
+    color: var(--ink-muted);
+  }
+
+  .heading p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
   }
 
   h3 {
@@ -365,119 +356,6 @@
     font-size: 16px;
     font-weight: 600;
     color: var(--ink);
-  }
-
-  .pick {
-    margin-top: var(--space-12);
-  }
-
-  .exercises {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: var(--space-4);
-    margin-top: var(--space-4);
-  }
-
-  .option-head {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-
-  .option-title {
-    font-family: var(--font-display);
-    font-size: 17px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-
-  .settings {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--space-4) var(--space-8);
-    margin-top: var(--space-8);
-  }
-
-  .setting {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .settings-note {
-    flex: 1 1 100%;
-    margin: 0;
-    max-width: var(--measure);
-  }
-
-  .transport {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4) var(--space-8);
-    margin-top: var(--space-8);
-    padding: var(--space-4) var(--space-6);
-    border-radius: var(--radius-lg);
-    background: var(--surface-subtle);
-  }
-
-  @media (min-width: 768px) {
-    .transport {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-    }
-  }
-
-  .transport-main,
-  .tempo,
-  .toggles {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    flex-wrap: wrap;
-  }
-
-  .where {
-    display: flex;
-    flex-direction: column;
-    min-width: 170px;
-  }
-
-  .where-bar {
-    font-family: var(--font-display);
-    font-size: 20px;
-    line-height: 24px;
-    font-weight: 600;
-    color: var(--ink);
-  }
-
-  .beats {
-    display: flex;
-    gap: 10px;
-  }
-
-  .beat {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--line-strong);
-  }
-
-  .beat.is-on {
-    background: var(--accent);
-    box-shadow: 0 0 0 4px var(--accent-soft);
-  }
-
-  .beat.is-count {
-    background: var(--ink);
-    box-shadow: 0 0 0 4px var(--line);
-  }
-
-  .step {
-    min-width: 64px;
   }
 
   .mix {
@@ -491,102 +369,37 @@
     font-size: 14px;
   }
 
-  .bpm {
+  .tab {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    min-width: 76px;
-  }
-
-  .bpm-value {
-    font-family: var(--font-display);
-    font-size: 32px;
-    line-height: 34px;
-    font-weight: 600;
-    color: var(--ink);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .ladder {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-6);
-    margin-top: var(--space-3);
-    padding: 0 var(--space-2);
-  }
-
-  .ladder strong {
-    color: var(--ink);
-    font-weight: 600;
-  }
-
-  .ladder .cs-btn--link {
-    font-size: 14px;
-    text-decoration: underline;
-  }
-
-  .keys {
-    margin-left: auto;
-  }
-
-  @media (max-width: 767px) {
-    .keys {
-      display: none;
-    }
-  }
-
-  .body {
-    margin-top: var(--space-12);
-    padding-top: var(--space-8);
-    border-top: 1px solid var(--line);
-  }
-
-  .tab {
+    gap: var(--space-8);
     min-width: 0;
   }
 
-  .tab-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2);
-    margin-bottom: var(--space-6);
-  }
-
   .line {
-    margin-bottom: var(--space-8);
-    scroll-margin-top: 140px;
+    scroll-margin-top: 200px;
   }
 
   .line-title {
     margin: 0 0 var(--space-1);
+    font-family: var(--font-display);
     font-size: 15px;
-  }
-
-  .line-title .fw-muted {
-    font-family: var(--font-body);
-    font-weight: 400;
+    font-weight: 600;
+    color: var(--ink);
   }
 
   .line.is-now .line-title {
     color: var(--accent-ink);
   }
 
-  .rep {
-    color: var(--ink-muted);
-    font-weight: 500;
-  }
-
   .notes {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: var(--space-6) var(--space-12);
-    margin-top: var(--space-6);
     padding: var(--space-6);
+    border: 1px solid var(--line);
     border-radius: var(--radius-lg);
-    background: var(--surface-subtle);
+    background: var(--surface);
   }
 
   dl {
@@ -639,5 +452,17 @@
     font-size: 15px;
     line-height: 21px;
     color: var(--ink-body);
+  }
+
+  @media (max-width: 720px) {
+    .stage-scroll {
+      padding: var(--space-4);
+    }
+
+    .top {
+      position: static;
+      margin: 0;
+      padding: 0;
+    }
   }
 </style>

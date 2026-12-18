@@ -1,34 +1,13 @@
-<script module>
-  /** Space before the first note of a bar. */
-  export const PAD = 18;
-  const LEFT = 34;
-
-  /**
-   * Width of one beat: room for its notes at the speed of its fastest one
-   * (a beat with a 16th-note triplet is as wide as a sextuplet), never
-   * cramped for slow ones.
-   */
-  export const beatWidth = (beat) => Math.max(Math.round(1 / Math.min(...beat.durs)) * 22, beat.count * 22, 64);
-  /** Where each beat of a bar starts, from the first note, and the bar's width. */
-  export function barLayout(bar) {
-    const offsets = [];
-    let x = 0;
-    for (const beat of bar.beats) {
-      offsets.push(x);
-      x += beatWidth(beat);
-    }
-    return { offsets, width: PAD + x };
-  }
-  export const barWidth = (bar) => barLayout(bar).width;
-</script>
-
 <script>
   /**
-   * One line of legato tab: chord names over the bars, how each note is
-   * played (h, p, a pick stroke or m for the middle finger) in a row above
-   * the staff, slurs on the strings, and the rhythm underneath, with
-   * triplets and sextuplets numbered. The bar that is playing is tinted and
-   * the note that is sounding turns the accent colour.
+   * One line of legato tab: chord names over the bars, and for the picking
+   * variants how a note is played (a pick stroke, or m for the middle
+   * finger) in a row above the staff, and slurs on the strings for
+   * hammer-ons and pull-offs (no h or p letters). It shares the look of
+   * every practice tab (tab/*): light strings, no rhythm stems; notes sit where they fall in
+   * time, and triplets and sextuplets get a small number under the staff.
+   * The bar that is playing is tinted and the note that is sounding turns
+   * the accent colour.
    *
    * Every beat has its own rhythm (bar.beats), so each beat is as wide as
    * its notes need, and notes sit where they fall in time. `bars` are one pattern's tab bars from
@@ -36,23 +15,37 @@
    * tab bar's index, or null.
    */
   import { prettyName } from "../../theory.js";
+  import { PAD, beatWidth, barLayout, barWidth } from "./layout.js";
+  import { LEFT } from "../tab/staff.js";
+  import { FOOT, GAP, stringY, bottomOf } from "../tab/staff.js";
+  import TabStaff from "../tab/TabStaff.svelte";
+  import TabFret from "../tab/TabFret.svelte";
+  import TabChord from "../tab/TabChord.svelte";
+  import TabNow from "../tab/TabNow.svelte";
+  import TabPlayhead from "../tab/TabPlayhead.svelte";
 
-  let { bars = [], playhead = null, label = "Tab" } = $props();
+  /**
+   * `reps` over 1 draws repeat bar lines with "×3" over the end; `rep` is
+   * the pass playing now (0-based, or -1), shown as "2 of 3" instead.
+   */
+  let { bars = [], playhead = null, label = "Tab", reps = 1, rep = -1 } = $props();
 
-  const TOP = 56;
-  const GAP = 13;
-  const STRINGS = 6;
-  const BOTTOM = TOP + (STRINGS - 1) * GAP;
   const MARK_Y = 40;
-  const STEM_TOP = BOTTOM + 10;
-  const STEM_BOTTOM = BOTTOM + 26;
-  const HEIGHT = STEM_BOTTOM + 18;
+  /** Pick strokes and m need a row over the staff; plain legato lines sit like the jam tab. */
+  const marked = $derived(bars.some((bar) => bar.notes.some((note) => note.stroke || note.how === "finger")));
+  const TOP = $derived(marked ? 56 : 50);
+  const CHORD_Y = $derived(marked ? 20 : 24);
+  const TUPLET_Y = $derived(bottomOf(TOP) + 16);
+  const HEIGHT = $derived(TUPLET_Y + FOOT - 6);
 
   const starts = $derived(bars.reduce((xs, bar, i) => [...xs, (xs[i] ?? LEFT) + barWidth(bar)], [LEFT]));
-  const right = $derived(starts.at(-1));
+  /** Room for the repeat dots before the closing bar line. */
+  const repeated = $derived(reps > 1);
+  const right = $derived(starts.at(-1) + (repeated ? 10 : 0));
+  const barlines = $derived([...starts.slice(0, -1), right]);
+  const middle = $derived([TOP + GAP * 1.5, TOP + GAP * 3.5]);
   const width = $derived(right + 4);
 
-  const yFor = (string) => TOP + (STRINGS - 1 - string) * GAP;
   const layouts = $derived(bars.map(barLayout));
   function noteX(i, beat) {
     const whole = Math.min(bars[i].beats.length - 1, Math.floor(beat + 1e-9));
@@ -64,19 +57,16 @@
   const sounding = (bar, note) =>
     playhead && bar.index === playhead.bar && playhead.beat >= note.beat && playhead.beat < note.beat + note.dur;
 
-  /** Where a slur into this note starts: the note before, or the bar line if it was in the last bar. The h or p sits over the note it sounds. */
+  /** Where a slur into this note starts: the note before, or the bar line if it was in the last bar. */
   function slurFrom(i, n) {
-    const bar = bars[i];
-    if (n > 0) return noteX(i, bar.notes[n - 1].beat);
+    if (n > 0) return noteX(i, bars[i].notes[n - 1].beat);
     return starts[i] - 6;
   }
 
-  /** The notes of a bar grouped by beat, for stems and beams. */
+  /** The notes of a bar grouped by beat. */
   function beats(bar) {
     return bar.beats.map((_, b) => bar.notes.filter((n) => n.beat >= b - 1e-9 && n.beat < b + 1 - 1e-9));
   }
-  /** Beams on a note's stem: eighths and triplets one, 16ths and sextuplets two. */
-  const beamsFor = (dur) => (dur < 0.3 ? 2 : dur < 0.9 ? 1 : 0);
   const isTuplet = (dur) => Math.round(1 / dur) % 3 === 0;
   /** Runs of tuplet notes in a beat (a triplet or a sextuplet), to number them. */
   function tuplets(notes) {
@@ -87,76 +77,61 @@
       if (last && last.end === k - 1 && Math.abs(notes[k - 1].dur - note.dur) < 1e-6) last.end = k;
       else runs.push({ start: k, end: k });
     });
-    return runs;
+    return runs.filter((run) => run.end > run.start);
   }
-
-  const knock = (fret) => (fret > 9 ? 16 : 10);
 </script>
 
 <div class="tab-scroll">
   <svg viewBox="0 0 {width} {HEIGHT}" role="img" aria-label={label} style="max-width: {Math.min(100, (width / 800) * 100)}%">
     {#if local >= 0}
-      <rect class="now" x={starts[local] + 1} y="2" width={barWidth(bars[local]) - 2} height={HEIGHT - 4} rx="8" />
+      <TabNow x={starts[local]} width={barWidth(bars[local])} height={HEIGHT} />
     {/if}
 
-    {#each Array(STRINGS) as _, s (s)}
-      <line class="string" x1={LEFT} y1={TOP + s * GAP} x2={right} y2={TOP + s * GAP} />
-    {/each}
-    <text class="tab-letter" x="14" y={TOP + 17}>T</text>
-    <text class="tab-letter" x="14" y={TOP + 34}>A</text>
-    <text class="tab-letter" x="14" y={TOP + 51}>B</text>
+    <TabStaff top={TOP} {right} barlines={barlines} />
 
-    {#each starts as x, i (i)}
-      <line class="barline" x1={x} y1={TOP} x2={x} y2={BOTTOM} />
-    {/each}
+    {#if repeated}
+      <line class="repeat-thick" x1={LEFT + 1.5} y1={TOP} x2={LEFT + 1.5} y2={bottomOf(TOP)} />
+      <line class="repeat-thick" x1={right - 1.5} y1={TOP} x2={right - 1.5} y2={bottomOf(TOP)} />
+      <line class="repeat-thin" x1={right - 6} y1={TOP} x2={right - 6} y2={bottomOf(TOP)} />
+      {#each middle as y (y)}
+        <circle class="repeat-dot" cx={LEFT + 9} cy={y} r="1.8" />
+        <circle class="repeat-dot" cx={right - 11} cy={y} r="1.8" />
+      {/each}
+      <text class="repeat-count" class:is-now={rep >= 0} x={right} y={CHORD_Y}>{rep >= 0 ? `${rep + 1} of ${reps}` : `×${reps}`}</text>
+    {/if}
 
     {#each bars as bar, i (bar.index)}
       {@const chordChanged = i === 0 || bars[i - 1].chord !== bar.chord}
       {#if chordChanged}
-        <text class="chord" class:is-now={i === local} x={starts[i] + 10} y="20">{prettyName(bar.chord)}</text>
+        <TabChord x={starts[i] + 14} y={CHORD_Y} name={prettyName(bar.chord)} now={i === local} />
       {/if}
 
       {#each bar.notes as note, n (n)}
         {@const x = noteX(i, note.beat)}
-        {@const y = yFor(note.string)}
+        {@const y = stringY(TOP, note.string)}
         {#if note.how === "hammer" || note.how === "pull"}
           {@const x0 = slurFrom(i, n)}
           <path class="slur" d="M{x0 + 3} {y - 7}Q{(x0 + x) / 2} {y - 15} {x - 3} {y - 7}" />
-          <text class="mark" x={x} y={MARK_Y}>{note.how === "hammer" ? "h" : "p"}</text>
-        {:else if note.how === "finger"}
+        {/if}
+        {#if note.how === "finger"}
           <text class="mark mark--finger" x={x} y={MARK_Y}>m</text>
         {:else if note.stroke === "down"}
           <path class="stroke" d="M{x - 4} {MARK_Y}V{MARK_Y - 7}H{x + 4}V{MARK_Y}" />
         {:else if note.stroke === "up"}
           <path class="stroke" d="M{x - 3.5} {MARK_Y - 8}L{x} {MARK_Y}L{x + 3.5} {MARK_Y - 8}" />
         {/if}
-        <rect class="knockout" class:on-now={i === local} x={x - knock(note.fret) / 2} y={y - 6} width={knock(note.fret)} height="12" />
-        <text class="fret" class:is-sounding={sounding(bar, note)} x={x} y={y + 4}>{note.fret}</text>
+        <TabFret {x} {y} fret={note.fret} now={i === local} sounding={sounding(bar, note)} />
       {/each}
 
       {#each beats(bar) as group, b (b)}
-        {#if group.length}
-          {@const xs = group.map((note) => noteX(i, note.beat))}
-          {@const beams = group.map((note) => beamsFor(note.dur))}
-          {#each xs as x, k (k)}
-            <line class="stem" x1={x} y1={STEM_TOP} x2={x} y2={STEM_BOTTOM} />
-          {/each}
-          {#if xs.length > 1 && beams.every((n) => n > 0)}
-            <line class="beam" x1={xs[0]} y1={STEM_BOTTOM} x2={xs.at(-1)} y2={STEM_BOTTOM} />
-            {#if beams.every((n) => n > 1)}
-              <line class="beam" x1={xs[0]} y1={STEM_BOTTOM - 5} x2={xs.at(-1)} y2={STEM_BOTTOM - 5} />
-            {/if}
-            {#each tuplets(group) as run (run.start)}
-              <text class="tuplet" x={(xs[run.start] + xs[run.end]) / 2} y={STEM_BOTTOM + 13}>{run.end - run.start + 1}</text>
-            {/each}
-          {/if}
-        {/if}
+        {#each tuplets(group) as run (run.start)}
+          <text class="tuplet" x={(noteX(i, group[run.start].beat) + noteX(i, group[run.end].beat)) / 2} y={TUPLET_Y}>{run.end - run.start + 1}</text>
+        {/each}
       {/each}
     {/each}
 
     {#if playX !== null}
-      <line class="playhead" x1={playX} y1="6" x2={playX} y2={HEIGHT - 4} />
-      <path class="playhead-cap" d="M{playX - 5} 4h10l-5 6z" />
+      <TabPlayhead x={playX} height={HEIGHT} />
     {/if}
   </svg>
 </div>
@@ -174,39 +149,6 @@
     overflow: visible;
   }
 
-  .now {
-    fill: var(--accent-soft);
-  }
-
-  .string {
-    stroke: var(--line-control);
-    stroke-width: 1;
-  }
-
-  .barline {
-    stroke: var(--ink);
-    stroke-width: 1;
-  }
-
-  .tab-letter {
-    fill: var(--ink-muted);
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 600;
-    text-anchor: middle;
-  }
-
-  .chord {
-    fill: var(--ink);
-    font-family: var(--font-display);
-    font-size: 17px;
-    font-weight: 600;
-  }
-
-  .chord.is-now {
-    fill: var(--accent-ink);
-  }
-
   .mark {
     fill: var(--ink-body);
     font-family: var(--font-body);
@@ -220,49 +162,45 @@
     font-weight: 600;
   }
 
-  .slur,
-  .stroke {
+  .slur {
     fill: none;
     stroke: var(--ink-muted);
     stroke-width: 1.1;
     stroke-linecap: round;
-    stroke-linejoin: round;
+  }
+
+  .repeat-thick {
+    stroke: var(--line-control);
+    stroke-width: 2.5;
+  }
+
+  .repeat-thin {
+    stroke: var(--line-control);
+    stroke-width: 1;
+  }
+
+  .repeat-dot {
+    fill: var(--ink-muted);
+  }
+
+  .repeat-count {
+    fill: var(--ink-muted);
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+    text-anchor: end;
+  }
+
+  .repeat-count.is-now {
+    fill: var(--accent-ink);
   }
 
   .stroke {
+    fill: none;
     stroke: var(--ink-body);
     stroke-width: 1.4;
-  }
-
-  .knockout {
-    fill: var(--surface);
-  }
-
-  .knockout.on-now {
-    fill: var(--accent-soft);
-  }
-
-  .fret {
-    fill: var(--ink);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 500;
-    text-anchor: middle;
-  }
-
-  .fret.is-sounding {
-    fill: var(--accent-ink);
-    font-weight: 700;
-  }
-
-  .stem {
-    stroke: var(--ink-body);
-    stroke-width: 1.25;
-  }
-
-  .beam {
-    stroke: var(--ink-body);
-    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .tuplet {
@@ -271,14 +209,5 @@
     font-size: 10px;
     font-style: italic;
     text-anchor: middle;
-  }
-
-  .playhead {
-    stroke: var(--accent);
-    stroke-width: 2;
-  }
-
-  .playhead-cap {
-    fill: var(--accent);
   }
 </style>
