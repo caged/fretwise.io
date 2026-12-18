@@ -94,17 +94,18 @@ export function capitalize(text) {
 }
 
 /**
- * How a dot should be coloured for a scale or chord degree: the root, a third
- * or fifth (the notes that make the triad), or any other scale tone.
+ * How a dot should be coloured for a scale or chord degree: the root, the
+ * third or fifth (the notes that make the triad), or any other scale tone.
  *
  * @param {string|null} interval - Tonal interval name such as "3m"
- * @returns {"root"|"chord"|"tone"|"off"}
+ * @returns {"root"|"third"|"fifth"|"tone"|"off"}
  */
 export function intervalRole(interval) {
   if (!interval) return "off";
   const { num } = Interval.get(interval);
   if (num === 1 || num === 8) return "root";
-  if (num === 3 || num === 5) return "chord";
+  if (num === 3) return "third";
+  if (num === 5) return "fifth";
   return "tone";
 }
 

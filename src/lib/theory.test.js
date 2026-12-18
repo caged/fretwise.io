@@ -53,8 +53,8 @@ describe('ordinal', () => {
 describe('intervalRole', () => {
   it('splits root, triad tones and other scale tones', () => {
     expect(intervalRole('1P')).toBe('root');
-    expect(intervalRole('3m')).toBe('chord');
-    expect(intervalRole('5P')).toBe('chord');
+    expect(intervalRole('3m')).toBe('third');
+    expect(intervalRole('5P')).toBe('fifth');
     expect(intervalRole('7m')).toBe('tone');
     expect(intervalRole(null)).toBe('off');
   });

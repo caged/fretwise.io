@@ -80,8 +80,7 @@
   <div class="key">
     <h2 class="key-title">{prettyName(view.title)}</h2>
     <div class="fw-field">
-      <span class="fw-label" id="home-note">Home note</span>
-      <div class="cs-seg" role="group" aria-labelledby="home-note">
+      <div class="cs-seg" role="group" aria-label="Home note">
         {#each modeOptions as option (option.value)}
           <button type="button" aria-pressed={mode === option.value} onclick={() => (mode = option.value)}>
             {option.label}
@@ -106,7 +105,7 @@
 
 <section class="neck" aria-labelledby="neck-title">
   <div class="neck-head">
-    <h2 id="neck-title" class="section-title">{prettyName(view.title)} on the neck</h2>
+    <h2 id="neck-title" class="section-title">{prettyName(view.title)}</h2>
     <p class="legend fw-muted">
       <span class="swatch home"></span>{prettyName(view.home)}, home
       <span class="swatch relative"></span>{prettyName(view.relative.tonic)}, home of {prettyName(view.relative.title)}

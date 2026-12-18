@@ -231,6 +231,12 @@
     color: var(--ink-body);
   }
 
+  /* The picked key sits on the solid orange cell. */
+  .key[aria-pressed="true"],
+  .key[aria-pressed="true"] .key-sig {
+    color: var(--on-accent);
+  }
+
   .key.minor {
     width: 10cqi;
     height: 7cqi;

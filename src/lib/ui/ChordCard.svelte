@@ -145,7 +145,7 @@
   .play:hover {
     background: var(--accent);
     border-color: var(--accent);
-    color: var(--surface);
+    color: var(--on-accent);
   }
 
   .play:focus-visible {
@@ -178,6 +178,28 @@
     aspect-ratio: 1 / 1;
     align-items: center;
     text-decoration: none;
+    transition: background-color 0.2s ease;
+  }
+
+  /* Hovering anywhere on the card tints the well and lifts the diagram a touch. */
+  @media (hover: hover) {
+    .cs-card:hover .chord-media {
+      background-color: color-mix(in srgb, var(--surface-subtle), var(--ink) 4%);
+    }
+
+    .cs-card:hover .diagram {
+      transform: scale(1.03);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .diagram {
+      transition: none;
+    }
+
+    .cs-card:hover .diagram {
+      transform: none;
+    }
   }
 
   a.chord-media:focus-visible {
@@ -187,6 +209,7 @@
 
   .diagram {
     width: 62%;
+    transition: transform 0.2s ease;
   }
 
   .empty {

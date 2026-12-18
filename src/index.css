@@ -186,8 +186,13 @@ a:hover {
   color: var(--on-inverse);
 }
 
-.fw-dot.is-chord {
+.fw-dot.is-fifth {
   background: var(--accent);
+  color: var(--on-accent);
+}
+
+.fw-dot.is-third {
+  background: var(--accent-third);
   color: var(--on-accent);
 }
 

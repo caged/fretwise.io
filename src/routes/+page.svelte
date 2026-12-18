@@ -1,5 +1,7 @@
 <script>
   import { getContext } from "svelte";
+  import { backOut } from "svelte/easing";
+  import { scale as scaleIn } from "svelte/transition";
   import { page } from "$app/state";
   import { Note, Scale } from "tonal";
   import { tunings } from "$lib";
@@ -8,7 +10,8 @@
   import { getChordVariations } from "$frets/chordFingerings.js";
   import { cagedPositionMapping } from "$frets/system/patterns.js";
   import { oneBox } from "$frets/utils.js";
-  import FretBoard, { cellKey } from "$lib/FretBoard.svelte";
+  import FretBoard from "$lib/FretBoard.svelte";
+  import PositionPlayer from "$lib/scale/PositionPlayer.svelte";
   import Button from "$lib/ui/Button.svelte";
   import ChordCard from "$lib/ui/ChordCard.svelte";
   import NoteDots from "$lib/ui/NoteDots.svelte";
@@ -111,6 +114,9 @@
         ),
   );
 
+  // The note the position player is sounding, held lit on the board.
+  let activeCell = $state(null);
+
   const triads = $derived(diminishedLast(scaleTriads(scaleObj)));
   const title = $derived(`${prettyName(key)} ${scale}`);
 
@@ -124,15 +130,6 @@
   $effect(() => {
     replaceQuery({ tuning, key, scale, system: activeSystem, position: activePosition });
   });
-
-  function playPosition() {
-    if (!positionNotes.length) return;
-    player.play(
-      positionNotes.map((note) => note.note.midi),
-      250,
-      { source: { cells: positionNotes.map(cellKey) } },
-    );
-  }
 
   function playScale() {
     const notes = Scale.get(`${key}3 ${scale}`).notes;
@@ -167,23 +164,28 @@
       <span class="fw-label" id="position-label">Position</span>
       <Segmented options={positionOptions} bind:value={position} label="{activeSystem} position" />
     </div>
-    <Button
-      variant="secondary"
-      disabled={!positionNotes.length}
-      title={positionNotes.length ? undefined : "Pick a position to play it"}
-      onclick={playPosition}>Play position</Button>
+    {#if positionNotes.length}
+      <div
+        class="position-player"
+        in:scaleIn={{ start: 0.6, duration: 260, easing: backOut }}
+        out:scaleIn={{ start: 0.6, duration: 160 }}>
+        <PositionPlayer notes={positionNotes} bind:active={activeCell} />
+      </div>
+    {/if}
   {/if}
 </form>
 
 <div class="board">
   <FretBoard
     fretData={boardData}
+    active={activeCell}
     label="Fretboard showing {title} across frets 0 to {FRET_COUNT - 1} in {tuningPhrase(tuning)}" />
 </div>
 
 <ul class="legend">
   <li><span class="fw-dot is-root swatch"></span>Root</li>
-  <li><span class="fw-dot is-chord swatch"></span>Third and fifth</li>
+  <li><span class="fw-dot is-third swatch"></span>Third</li>
+  <li><span class="fw-dot is-fifth swatch"></span>Fifth</li>
 </ul>
 
 {#if triads.length > 0}
@@ -224,6 +226,10 @@
     padding: var(--space-6) 0;
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
+  }
+
+  .position-player {
+    transform-origin: left center;
   }
 
   .board {
