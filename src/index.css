@@ -437,3 +437,58 @@ a:hover {
     transition: none;
   }
 }
+
+/* ---- Page transitions (View Transitions API, started in +layout.svelte) ----
+   The header holds still, the page content fades and settles up a few pixels,
+   and anything else (full-screen practice pages, the routine bar) crossfades in
+   place. Skipped entirely under prefers-reduced-motion. */
+.site-header {
+  view-transition-name: site-header;
+}
+
+main.fw-container {
+  view-transition-name: page;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: ease;
+}
+
+::view-transition-group(site-header) {
+  animation-duration: 180ms;
+}
+
+::view-transition-group(page) {
+  animation-duration: 220ms;
+}
+
+::view-transition-old(page) {
+  animation: 120ms ease-out both fw-page-out;
+}
+
+::view-transition-new(page) {
+  animation: 220ms cubic-bezier(0.2, 0.7, 0.2, 1) 40ms both fw-page-in;
+}
+
+@keyframes fw-page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes fw-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
