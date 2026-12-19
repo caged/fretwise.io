@@ -112,3 +112,35 @@ describe("lickBarEvents", () => {
     expect(lickBarEvents(bars[0], { first: false }).some((e) => e.kind === "band")).toBe(true);
   });
 });
+
+describe("open-string A7 lick", () => {
+  const lick = lickById("open-strings");
+
+  it("fills its 4/4 bars with sixteenths and its 3/4 bar with three beats", () => {
+    const { bars } = buildLick({ lick: lick.id });
+    expect(bars.map((b) => b.length)).toEqual([4, 4, 3, 4]);
+    expect(bars.map((b) => b.meter)).toEqual(["4/4", "4/4", "3/4", "4/4"]);
+    expect(bars.map((b) => b.showMeter)).toEqual([true, false, true, true]);
+    expect(bars[0].notes).toHaveLength(16);
+    expect(bars[0].notes.slice(0, 3).map((n) => [n.string, n.fret, n.how])).toEqual([
+      [0, 4, "pick"],
+      [0, 5, "slide"],
+      [1, 0, "pick"],
+    ]);
+  });
+
+  it("only moves up the neck, since its open strings can't go lower", () => {
+    expect(shiftFor(lick, "A")).toBe(0);
+    expect(shiftFor(lick, "G")).toBe(10);
+    expect(shiftFor(lick, "Bb")).toBe(1);
+    const { low, high } = buildLick({ lick: lick.id, tonic: "G" });
+    expect([low, high]).toEqual([10, 17]);
+  });
+
+  it("plays a straight rock backing, cut to a 3/4 bar", () => {
+    const { bars } = buildLick({ lick: lick.id });
+    const band = lickBarEvents(bars[2], { bpm: 60 }).filter((e) => e.kind === "band");
+    expect(band.some((e) => e.event.part === "snare" && e.beat === 3)).toBe(false);
+    expect(band.find((e) => e.event.part === "pad").event.dur).toBe(3);
+  });
+});

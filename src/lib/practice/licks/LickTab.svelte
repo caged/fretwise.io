@@ -5,7 +5,8 @@
    * just before the note they lead to, slides as a slanted line between
    * frets, hammer-ons as an arc, bends as an arrow up to "full" or "½" (a
    * dashed line while one is held), releases as an arrow back down, and a
-   * note held under a new one in brackets. The bar that is playing is
+   * note held under a new one in brackets. The time signature shows at
+   * the start and wherever it changes. The bar that is playing is
    * tinted and the note that is sounding turns the accent colour.
    *
    * `line` is one of layout.js's lines; `bars` is the whole lick, so a slide
@@ -13,7 +14,7 @@
    */
   import { prettyName } from "../../theory.js";
   import { noteX, xAt } from "./layout.js";
-  import { FOOT, LEFT, stringY, bottomOf, sizeOf, knockWidth } from "../tab/staff.js";
+  import { FOOT, GAP, LEFT, stringY, bottomOf, sizeOf, knockWidth } from "../tab/staff.js";
   import TabStaff from "../tab/TabStaff.svelte";
   import TabFret from "../tab/TabFret.svelte";
   import TabChord from "../tab/TabChord.svelte";
@@ -133,6 +134,12 @@
         <TabChord x={starts[i] + 14} y={CHORD_Y} name={prettyName(bar.chord)} now={i === local} />
       {/if}
 
+      {#if bar.showMeter}
+        {@const [top, bottom] = bar.meter.split("/")}
+        <text class="meter" x={starts[i] + 15} y={TOP + GAP * 1.5 + 5}>{top}</text>
+        <text class="meter" x={starts[i] + 15} y={TOP + GAP * 3.5 + 5}>{bottom}</text>
+      {/if}
+
       {#each bar.notes as note, n (n)}
         {@const x = xOf(note)}
         {@const y = stringY(TOP, note.string)}
@@ -242,6 +249,14 @@
   .tie.is-sounding {
     fill: var(--accent-ink);
     font-weight: 700;
+  }
+
+  .meter {
+    fill: var(--ink);
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    text-anchor: middle;
   }
 
   .final-thin {

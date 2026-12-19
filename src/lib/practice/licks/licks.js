@@ -8,7 +8,7 @@
  * quarter: an eighth is 1/3 of a beat and a sixteenth 1/6.
  */
 import { Note } from "tonal";
-import { OPEN_STRINGS, chordVoicing } from "../legato/exercises.js";
+import { OPEN_STRINGS, backingBar, chordVoicing } from "../legato/exercises.js";
 
 export const BEATS = 4;
 /** A grace note's length: it sounds on the beat and the note it leads to follows this soon after. */
@@ -16,7 +16,7 @@ export const GRACE = 1 / 9;
 /** The highest fret a moved lick may reach. */
 export const TOP_FRET = 22;
 
-const [D, G, B, HIGH_E] = [2, 3, 4, 5];
+const [LOW_E, A, D, G, B, HIGH_E] = [0, 1, 2, 3, 4, 5];
 
 /** One note: when it starts (beats into the bar), string (0 = low E), fret, and how it's played. */
 const n = (beat, string, fret, more = {}) => ({ beat, string, fret, ...more });
@@ -33,6 +33,8 @@ export const LICKS = [
     blurb: "A pickup, then I, IV, I and a double stop sliding into the V. 12/8.",
     key: "C",
     bpm: 45,
+    feel: "slow-blues",
+    meter: "12/8",
     bars: [
       // Pickup: the last four eighths of a bar of the V.
       {
@@ -87,6 +89,55 @@ export const LICKS = [
     ],
   },
 ];
+
+/** Sixteenths in a bar of 4/4, for writing a bar a note per sixteenth. */
+const sixteenths = (...notes) => notes.map(([string, fret, how], i) => n(i / 4, string, fret, how ? { how } : {}));
+
+LICKS.push({
+  id: "open-strings",
+  title: "Open-string A7 lick",
+  blurb: "Slides and pull-offs against the open A, then down to the open low E. In A the zeros are open strings; in other keys your first finger holds them.",
+  key: "A",
+  bpm: 60,
+  feel: "straight",
+  meter: "4/4",
+  bars: [
+    {
+      degree: 1,
+      notes: sixteenths(
+        [LOW_E, 4], [LOW_E, 5, "slide"], [A, 0],
+        [LOW_E, 4], [LOW_E, 5, "slide"], [A, 0],
+        [LOW_E, 4], [LOW_E, 5, "slide"], [A, 0],
+        [LOW_E, 4], [LOW_E, 5, "slide"], [A, 0],
+        [A, 5], [A, 0, "pull"], [A, 3], [A, 4, "slide"],
+      ),
+    },
+    {
+      degree: 1,
+      notes: [
+        ...sixteenths(
+          [A, 0, "pull"], [A, 6], [A, 7, "slide"], [A, 0, "pull"],
+          [A, 6], [A, 0, "pull"], [A, 5], [A, 0, "pull"],
+          [A, 3], [A, 4, "slide"], [B, 2], [A, 4],
+          [B, 0], [D, 2], [D, 1, "pull"], [A, 3],
+        ),
+        n(10 / 4, G, 2),
+        n(12 / 4, G, 0),
+      ],
+    },
+    {
+      degree: 1,
+      length: 3,
+      meter: "3/4",
+      notes: [
+        ...sixteenths([D, 0], [A, 3], [A, 4, "slide"], [D, 0], [A, 3], [A, 2, "pull"], [A, 0, "pull"], [LOW_E, 3]),
+        n(2, LOW_E, 5, { how: "slide" }),
+        n(2.5, LOW_E, 0),
+      ],
+    },
+    { degree: 1, meter: "4/4", notes: chord(0, [[A, 0], [D, 2], [G, 2]]) },
+  ],
+});
 
 export const lickById = (id) => LICKS.find((l) => l.id === id) ?? LICKS[0];
 
@@ -146,12 +197,18 @@ export function buildLick({ lick: id, tonic } = {}) {
       note.keep = notes.filter((other) => other !== note && Math.abs(other.beat - note.beat) < 1e-6).map((other) => other.string);
       note.bar = index;
     });
+    const meter = bar.meter ?? lick.meter;
+    const previous = lick.bars[index - 1];
     return {
       index,
       length,
       offset: bar.offset ?? 0,
       pickup: Boolean(bar.pickup),
       chord: degreeChord(key, bar.degree),
+      feel: lick.feel,
+      meter,
+      // The time signature shows at the start and wherever it changes.
+      showMeter: index === 0 || meter !== (previous?.meter ?? lick.meter),
       notes,
     };
   });
@@ -198,10 +255,21 @@ export function slowBluesBacking(chordName, from = 0, to = BEATS) {
 /**
  * Every event of a lick bar for the practice loop (legato/loop.js), sorted
  * by beat: the notes (a tie plays nothing), clicks on the bar's beats and
- * the band. The band waits for the first full bar, so a pickup played
+ * the band, in the lick's feel (a 12/8 slow blues or a straight 4/4). The band waits for the first full bar, so a pickup played
  * straight after the count-in is just the guitar.
  */
-export function lickBarEvents(bar, { click = false, backing = true, first = false } = {}) {
+/**
+ * The backing for a stretch of a straight 4/4 bar, from `from` to `to`
+ * beats: the legato page's rock beat (exercises.js), with the chord held
+ * for just the stretch.
+ */
+export function straightBacking(chordName, from = 0, to = BEATS, { bpm = 80 } = {}) {
+  return backingBar(chordName, { bpm })
+    .filter((event) => event.beat >= from - 1e-6 && event.beat < to - 1e-6)
+    .map((event) => ({ ...event, beat: event.beat - from, ...(event.part === "pad" ? { dur: to - from } : {}) }));
+}
+
+export function lickBarEvents(bar, { click = false, backing = true, first = false, bpm = 80 } = {}) {
   const events = bar.notes.filter((note) => !note.tie).map((note) => ({ beat: note.beat, kind: "note", note }));
   const from = bar.offset;
   const to = bar.offset + bar.length;
@@ -209,7 +277,8 @@ export function lickBarEvents(bar, { click = false, backing = true, first = fals
     for (let b = Math.max(0, Math.ceil(from - 1e-6)); b < to - 1e-6; b++) events.push({ beat: b - from, kind: "click", accent: b === 0 });
   }
   if (backing && !(first && bar.pickup)) {
-    slowBluesBacking(bar.chord, from, to).forEach((event) => events.push({ beat: event.beat, kind: "band", event }));
+    const band = bar.feel === "straight" ? straightBacking(bar.chord, from, to, { bpm }) : slowBluesBacking(bar.chord, from, to);
+    band.forEach((event) => events.push({ beat: event.beat, kind: "band", event }));
   }
   return events.sort((a, b) => a.beat - b.beat);
 }

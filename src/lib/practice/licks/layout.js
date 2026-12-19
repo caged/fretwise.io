@@ -15,6 +15,8 @@ export const MIN = 26;
 export const PAD = 18;
 /** How far left of its note a grace note sits. */
 export const GRACE_GAP = 20;
+/** Room at the start of a bar for its time signature. */
+export const METER_ROOM = 18;
 /** Room after a bend for its arrow and label. */
 const BEND_ROOM = 34;
 
@@ -31,7 +33,7 @@ export function graceTarget(bar, grace) {
  */
 export function barLayout(bar) {
   const times = [...new Set(bar.notes.filter((n) => !n.grace).map((n) => +n.beat.toFixed(6)))].sort((a, b) => a - b);
-  const anchors = [{ beat: 0, x: PAD }];
+  const anchors = [{ beat: 0, x: PAD + (bar.showMeter ? METER_ROOM : 0) }];
   let previous = null;
   times.forEach((beat) => {
     const here = bar.notes.filter((n) => !n.grace && same(n.beat, beat));

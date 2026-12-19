@@ -46,13 +46,19 @@
   // ---- the top bar's pickers ----
 
   const lickGroups = $derived([
-    { options: LICKS.map((l) => ({ id: l.id, title: l.title, sub: l.blurb })), selected: lickId, onselect: (id) => (lickId = id) },
+    { options: LICKS.map((l) => ({ id: l.id, title: l.title, sub: `In ${prettyName(l.key)}, ${l.meter}` })), selected: lickId, onselect: pickLick },
   ]);
   const keyGroups = $derived([
     { options: ROOTS.map((root) => ({ id: root, title: prettyName(root) })), selected: tonic, onselect: (id) => (tonic = id) },
   ]);
 
-  /** A random key (and lick, once there are more). */
+  /** A lick from the menu opens in the key it was taught in. */
+  function pickLick(id) {
+    lickId = id;
+    tonic = lickById(id).key;
+  }
+
+  /** A random lick and key. */
   function reroll() {
     ({ lickId, tonic } = roll({ lickId, tonic }, { lickId: LICKS.map((l) => l.id), tonic: ROOTS }));
   }
@@ -172,7 +178,7 @@
 
 <div class="page">
   <TopBar>
-    <DiceButton label="Random key" onroll={reroll} />
+    <DiceButton label="Random lick and key" onroll={reroll} />
     {#if LICKS.length > 1}
       <Picker label="Lick" value={lick.title} groups={lickGroups} />
     {/if}
