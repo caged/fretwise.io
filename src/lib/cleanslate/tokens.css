@@ -19,11 +19,13 @@
   --line-strong: #d5d9e0;
   --line-control: #868d95;
   /* Accent trial: tractor orange in place of Clean Slate blue. The orange
-     is only 3.4:1 on white, so text uses --accent-ink and anything sitting
-     on the orange uses dark ink. */
+     is only 3.4:1 on white, so text uses --accent-ink. Text sitting on the
+     orange is white: Justin found dark ink on it hard to read. */
   --accent: #f15a22;
   --accent-ink: #b8420f;
-  --on-accent: #11141b;
+  --on-accent: #ffffff;
+  /* The third of a triad: a deeper orange, so it reads apart from the fifth. */
+  --accent-third: #c8461a;
   --accent-soft: #fdeee7;
   --periwinkle: #fbd3bf;
   --on-periwinkle: #11141b;
@@ -80,7 +82,9 @@
     --line-control: #6b7a97;
     --accent: #f15a22;
     --accent-ink: #f47a3c;
-    --on-accent: #11141b;
+    --on-accent: #ffffff;
+  /* The third of a triad: a deeper orange, so it reads apart from the fifth. */
+  --accent-third: #c8461a;
     --accent-soft: #2a1a12;
     --gold-ink: #ecc981;
     --gold-soft: #262116;
