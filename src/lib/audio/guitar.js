@@ -1,4 +1,5 @@
 import { renderPluck, random } from "./pluck.js";
+import { unlockAudio } from "./unlock.js";
 
 /**
  * Plays plucked-string notes through Web Audio.
@@ -165,7 +166,7 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
     { gap = 0, onNote, ring = false, when, damp: dampMode = "all", strings, level: noteLevel = 1, tone } = {},
   ) {
     setup();
-    if (ctx.state === "suspended") ctx.resume();
+    unlockAudio(ctx);
 
     const plan = planNotes(midi, gap);
     // Render first so the strum timing isn't stretched by synthesis.
@@ -230,7 +231,7 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
    */
   function click({ when, accent = false } = {}) {
     setup();
-    if (ctx.state === "suspended") ctx.resume();
+    unlockAudio(ctx);
     const at = Math.max(when ?? ctx.currentTime, ctx.currentTime);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -260,7 +261,7 @@ export function createGuitar({ volume = 0.5, createContext } = {}) {
   /** The audio clock, in seconds. Starts the audio context if it isn't yet. */
   function time() {
     setup();
-    if (ctx.state === "suspended") ctx.resume();
+    unlockAudio(ctx);
     return ctx.currentTime;
   }
 
