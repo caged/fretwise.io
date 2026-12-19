@@ -7,6 +7,10 @@
  * A tempo change waits for the next bar line, so the bar that's playing
  * never stretches halfway through.
  *
+ * Bars are BEATS long unless a bar says otherwise (`length`, in beats), so
+ * a lick can start on a pickup and end on a short bar. A page can pass its
+ * own `events` (what a bar plays) and `countIn` (how many beats to count).
+ *
  * The loop only knows an `audio` object with `time()`, `play()`, `click()`,
  * `stop()` and optionally `prepare()`, `band()` and `lead()` (the electric
  * lead that plays real slurs; without it notes go to `play()`), so tests can
@@ -34,11 +38,16 @@ export function barEvents(bar, { click = false, backing = true, bpm = 80 } = {})
   return events.sort((a, b) => a.beat - b.beat);
 }
 
-const COUNT_IN = Array.from({ length: BEATS }, (_, b) => ({ beat: b, kind: "click", accent: b === 0 }));
+/** The clicks of a count-in `beats` long. */
+const countInEvents = (beats) => Array.from({ length: Math.ceil(beats) }, (_, b) => ({ beat: b, kind: "click", accent: b === 0 }));
 
 /**
  * @param {Object} options
  * @param {Object} options.audio - The app's player (lib/player.js)
+ * @param {(bar: Object, options: { click: boolean, backing: boolean, bpm: number, index: number, first: boolean }) => Object[]} [options.events]
+ *   What a bar plays, as barEvents() returns it; `first` is true for the first bar after play()
+ * @param {number|((bar: number) => number)} [options.countIn] - Beats of count-in before
+ *   starting at a bar (BEATS by default): shorter when the bar is a pickup
  * @param {(event: { midi: number, at: number, note: Object }) => void} [options.onNote]
  * @param {(round: number) => boolean|void} [options.onRound] - Called as the
  *   bars come round to the start again (round 1, 2…), before the first bar
@@ -51,6 +60,8 @@ const COUNT_IN = Array.from({ length: BEATS }, (_, b) => ({ beat: b, kind: "clic
  */
 export function createLoop({
   audio,
+  events: eventsFor = barEvents,
+  countIn: countInOption = BEATS,
   onNote = () => {},
   onRound = () => {},
   onEnd = () => {},
@@ -71,6 +82,10 @@ export function createLoop({
   let barStart = 0;
   let barBpm = 60;
   let events = [];
+  /** How long the bar being scheduled is, in beats. */
+  let barLength = BEATS;
+  /** Whether the bar being scheduled is the first one after play(). */
+  let firstBar = false;
   let next = 0;
   /** Bar starts already scheduled, for the playhead: { when, bar, bpm }. */
   let starts = [];
@@ -98,8 +113,14 @@ export function createLoop({
     barStart = when;
     barBpm = bpm;
     next = 0;
-    events = index < 0 ? COUNT_IN : barEvents(bars[index], { click: clickOn, backing: backingOn, bpm: barBpm });
-    starts.push({ when, bar: index, bpm: barBpm });
+    const countInBeats = typeof countInOption === "function" ? countInOption(startBar) : countInOption;
+    barLength = index < 0 ? countInBeats : (bars[index].length ?? BEATS);
+    events =
+      index < 0
+        ? countInEvents(countInBeats)
+        : eventsFor(bars[index], { click: clickOn, backing: backingOn, bpm: barBpm, index, first: firstBar });
+    firstBar = index < 0;
+    starts.push({ when, bar: index, bpm: barBpm, length: barLength });
     prepare(index < 0 ? startBar : (index + 1) % bars.length);
   }
 
@@ -112,7 +133,7 @@ export function createLoop({
     } else {
       const { note } = event;
       if (lead()) {
-        lead().play(note, when);
+        lead().play(note.bendBeats ? { ...note, bendTime: note.bendBeats * beatSeconds } : note, when);
       } else {
         const sound = SOUND[note.how] ?? SOUND.pick;
         audio.play([note.midi], 0, { when, damp: "all", strings: [note.string], level: sound.level, tone: sound.tone });
@@ -135,7 +156,7 @@ export function createLoop({
     for (;;) {
       const beatSeconds = 60 / barBpm;
       if (next >= events.length) {
-        const end = barStart + BEATS * beatSeconds;
+        const end = barStart + barLength * beatSeconds;
         if (end >= horizon) break;
         const following = barIndex < 0 ? startBar : (barIndex + 1) % bars.length;
         if (following === 0 && barIndex >= 0 && onRound(++round) === false) {
@@ -173,6 +194,7 @@ export function createLoop({
     round = 0;
     endAt = null;
     prepare(startBar);
+    firstBar = true;
     enterBar(countIn ? -1 : startBar, audio.time() + LEAD_IN);
     playing = true;
     tick();
@@ -203,7 +225,7 @@ export function createLoop({
     const now = audio.time();
     const start = starts.findLast((s) => s.when <= now);
     if (!start) return null;
-    const beat = Math.min(BEATS - 1e-6, ((now - start.when) * start.bpm) / 60);
+    const beat = Math.min(start.length - 1e-6, ((now - start.when) * start.bpm) / 60);
     return { bar: Math.max(0, start.bar), beat, countIn: start.bar < 0, bpm: start.bpm };
   }
 

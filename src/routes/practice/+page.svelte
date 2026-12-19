@@ -12,6 +12,11 @@
       blurb: "A legato workout over a backing track, climbing 10 BPM at a time.",
     },
     {
+      href: "/practice/licks",
+      title: "Licks",
+      blurb: "Licks written out as tab, bends and slides included, in any key over a backing band.",
+    },
+    {
       href: "/practice/triads",
       title: "Triad shapes",
       blurb: "The twelve movable triad shapes, drilled in time around the neck.",
