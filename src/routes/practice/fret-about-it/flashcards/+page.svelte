@@ -61,10 +61,10 @@
     return out;
   }
 
-  /** A fresh session: due cards first, at most 20, shuffled. */
-  function deal() {
-    const due = dueCards(progress, cardsFor(deckId));
-    queue = shuffle(due).slice(0, 20);
+  /** A fresh session: due cards (or, with `all`, any cards), at most 20, shuffled. */
+  function deal({ all = false } = {}) {
+    const cards = cardsFor(deckId);
+    queue = shuffle(all ? cards : dueCards(progress, cards)).slice(0, 20);
     total = queue.length;
     rights = 0;
     misses = 0;
@@ -178,7 +178,7 @@
     {#if !card}
       <h1 class="q">{total ? "Deck done" : "Nothing due"}</h1>
       <p class="line">{total ? `${rights} right first time, ${misses} to see again.` : "Every card in this deck is waiting for another day."}</p>
-      <button type="button" class="btn ink" onclick={() => { progress = { ...progress, cards: Object.fromEntries(Object.entries(progress.cards).map(([k, v]) => [k, { ...v, due: 0 }])) }; deal(); }}>Study them anyway</button>
+      <button type="button" class="btn ink" onclick={() => deal({ all: true })}>Study them anyway</button>
     {:else}
       <h1 class="q">{card.prompt}</h1>
       <ol class="slots" style="--n: {card.notes.length}" aria-label="{filled.length} of {card.notes.length} notes">

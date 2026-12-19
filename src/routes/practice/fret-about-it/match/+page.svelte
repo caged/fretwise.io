@@ -26,6 +26,7 @@
   let lastPair = $state(null);
   let busy = false;
   let clock = 0;
+  let flipBack = 0;
 
   const pairs = $derived(matched.size);
   const seconds = $derived(finishedIn ?? (startedAt ? Math.floor((now - startedAt) / 1000) : 0));
@@ -41,6 +42,7 @@
     lastPair = null;
     busy = false;
     clearInterval(clock);
+    clearTimeout(flipBack);
   }
 
   function flip(i) {
@@ -63,7 +65,7 @@
       if (matched.size === PAIRS) win();
     } else {
       busy = true;
-      setTimeout(() => {
+      flipBack = setTimeout(() => {
         open = [];
         busy = false;
       }, 900);
@@ -82,7 +84,10 @@
     deal();
   });
 
-  onDestroy(() => clearInterval(clock));
+  onDestroy(() => {
+    clearInterval(clock);
+    clearTimeout(flipBack);
+  });
 </script>
 
 <svelte:head>
