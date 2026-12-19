@@ -138,7 +138,9 @@ describe("dealPairs", () => {
   it("deals each major key with its relative minor", () => {
     const tiles = dealPairs({ pairs: 6, random: seeded(11) });
     expect(tiles).toHaveLength(12);
-    const byPair = Object.groupBy(tiles, (t) => t.pair);
+    // Object.groupBy isn't in Node 20, which CI runs.
+    const byPair = {};
+    for (const t of tiles) (byPair[t.pair] ??= []).push(t);
     for (const [tonic, pair] of Object.entries(byPair)) {
       expect(pair).toHaveLength(2);
       expect(pair.map((t) => t.quality).sort()).toEqual(["major", "minor"]);
