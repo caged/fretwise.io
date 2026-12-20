@@ -14,9 +14,9 @@
    * chord's own page. `tone="gold"` marks the one card to look at first.
    *
    * `slides` (two or more of `{ shape, chip, label }`) turns the well into a
-   * carousel: swipe it, or use the small arrows in its corner, to step
-   * through other shapes for the chord. A chip names the one showing, and
-   * the play icon plays that one.
+   * carousel: swipe it, use the small arrows in its corner, or press ← and →
+   * while the mouse is over the card, to step through other shapes for the
+   * chord. A chip names the one showing, and the play icon plays that one.
    */
   let {
     chordName,
@@ -70,6 +70,18 @@
     }
   }
 
+  // While the mouse is over the card, ← and → step its shapes too. Keys
+  // typed into a field, or pressed with a modifier, are left alone.
+  let hovered = false;
+
+  function stepWithKeys(event) {
+    if (!hovered || !hasSlides || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;
+    event.preventDefault();
+    step(event.key === "ArrowRight" ? 1 : -1);
+  }
+
   function swallowSwipeClick(event) {
     if (swiped) {
       event.preventDefault();
@@ -104,7 +116,14 @@
   {/if}
 {/snippet}
 
-<article class="cs-card" class:cs-card--gold={tone === "gold"} class:cs-card--blue={tone === "blue"}>
+<svelte:window onkeydown={stepWithKeys} />
+
+<article
+  class="cs-card"
+  class:cs-card--gold={tone === "gold"}
+  class:cs-card--blue={tone === "blue"}
+  onmouseenter={() => (hovered = true)}
+  onmouseleave={() => (hovered = false)}>
   <div class="media-wrap">
     <div class="card-head">
       <h3 class="cs-card__title head-title">{heading}</h3>
