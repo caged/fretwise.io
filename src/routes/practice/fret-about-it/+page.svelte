@@ -17,7 +17,7 @@
   const days = $derived(streak(progress));
   const decks = $derived(
     DECKS.map((deck) => {
-      const cards = deckCards(deck.id);
+      const cards = deckCards(deck.id, { roots: progress.roots });
       return { ...deck, count: cards.length, due: dueCards(progress, cards).length, known: Math.round(known(progress, cards) * 100) };
     }),
   );
