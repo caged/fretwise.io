@@ -16,6 +16,11 @@
       title: "Triad shapes",
       blurb: "The twelve movable triad shapes, drilled in time around the neck.",
     },
+    {
+      href: "/practice/fret-about-it",
+      title: "Fret About It",
+      blurb: "Keys, chords and relative minors as quick games: beat the click, flashcards and match pairs.",
+    },
   ];
 </script>
 

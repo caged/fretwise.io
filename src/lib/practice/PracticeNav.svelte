@@ -6,6 +6,7 @@
     { href: "/practice/progressions", label: "Progressions" },
     { href: "/practice/triads", label: "Triads" },
     { href: "/practice/legato", label: "Legato" },
+    { href: "/practice/fret-about-it", label: "Fret About It" },
   ];
 </script>
 
@@ -36,6 +37,19 @@
   .practice-nav a[aria-current="page"] {
     background: var(--surface-inverse);
     color: var(--on-inverse);
+  }
+
+  @media (max-width: 720px) {
+    .practice-nav {
+      flex-wrap: nowrap;
+      width: max-content;
+    }
+
+    .practice-nav a {
+      padding: 0 var(--space-3);
+      font-size: 14px;
+      white-space: nowrap;
+    }
   }
 
   .practice-nav a:focus-visible {

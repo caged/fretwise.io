@@ -3,10 +3,13 @@
    * The top bar of a full-screen practice page: the Fretwise mark back to
    * /practice, the page's pickers (the children) and, on the right, links
    * to the other practice pages. Every practice page shares it.
+   *
+   * `scroll` keeps the pickers on one row on a phone, scrolling sideways
+   * instead of wrapping (Fret About It's few pickers fit that way).
    */
   import PracticeNav from "./PracticeNav.svelte";
 
-  let { children } = $props();
+  let { children, scroll = false } = $props();
 </script>
 
 <header class="bar">
@@ -18,7 +21,7 @@
     </svg>
   </a>
 
-  <div class="pickers">
+  <div class="pickers" class:scroll>
     {@render children?.()}
   </div>
 
@@ -68,6 +71,25 @@
   @media (max-width: 720px) {
     .bar {
       padding: var(--space-3) var(--space-4);
+    }
+
+    .pickers.scroll {
+      flex: 1 1 0;
+      min-width: 0;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+    }
+
+    .pickers.scroll > :global(*) {
+      flex: none;
+    }
+
+    /* On a phone the practice links get their own row, scrolling sideways if they don't fit. */
+    .switch {
+      order: 9;
+      width: 100%;
+      margin-left: 0;
+      overflow-x: auto;
     }
   }
 </style>
