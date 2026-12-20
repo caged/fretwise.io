@@ -55,6 +55,9 @@
     if (!hasSlides) return;
     startX = event.clientX;
     swiped = false;
+    // Keep getting the pointer's events if a mouse drag leaves the well, so
+    // the release still counts.
+    event.currentTarget.setPointerCapture?.(event.pointerId);
   }
 
   function pointerUp(event) {
