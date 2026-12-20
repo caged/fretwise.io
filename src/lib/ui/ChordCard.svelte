@@ -12,6 +12,11 @@
    *
    * `href` links the diagram and adds a "Positions" link; leave it out on the
    * chord's own page. `tone="gold"` marks the one card to look at first.
+   *
+   * `slides` (two or more of `{ shape, chip, label }`) turns the well into a
+   * carousel: swipe it, or use the small arrows in its corner, to step
+   * through other shapes for the chord. A chip names the one showing, and
+   * the play icon plays that one.
    */
   let {
     chordName,
@@ -22,6 +27,7 @@
     tone = undefined,
     stringNotes = [],
     diagramLabel = undefined,
+    slides = undefined,
     children,
   } = $props();
 
@@ -30,19 +36,65 @@
   const heading = $derived(title ?? pretty);
   const label = $derived(diagramLabel ?? `${pretty} chord diagram`);
 
+  const hasSlides = $derived((slides?.length ?? 0) > 1);
+  let index = $state(0);
+  const at = $derived(hasSlides ? Math.min(index, slides.length - 1) : 0);
+  const current = $derived(hasSlides ? slides[at].shape : shape);
+
+  function step(by) {
+    index = Math.max(0, Math.min(slides.length - 1, at + by));
+  }
+
+  // A sideways drag of more than SWIPE pixels steps one slide. The click
+  // that ends a swipe is swallowed so it doesn't follow the diagram's link.
+  const SWIPE = 30;
+  let startX = null;
+  let swiped = false;
+
+  function pointerDown(event) {
+    if (!hasSlides) return;
+    startX = event.clientX;
+    swiped = false;
+  }
+
+  function pointerUp(event) {
+    if (startX == null) return;
+    const dx = event.clientX - startX;
+    startX = null;
+    if (Math.abs(dx) > SWIPE) {
+      swiped = true;
+      step(dx < 0 ? 1 : -1);
+    }
+  }
+
+  function swallowSwipeClick(event) {
+    if (swiped) {
+      event.preventDefault();
+      swiped = false;
+    }
+  }
+
   // Tap the play icon to strum; hold it to arpeggiate, low string first,
   // with every note left ringing.
   function strum() {
-    if (shape?.midi) player.play(shape.midi, 15, { source: shape });
+    if (current?.midi) player.play(current.midi, 15, { source: current });
   }
 
   function arpeggiate() {
-    if (shape?.midi) player.play(shape.midi, 170, { source: shape, ring: true });
+    if (current?.midi) player.play(current.midi, 170, { source: current, ring: true });
   }
 </script>
 
 {#snippet media()}
-  {#if shape}
+  {#if hasSlides}
+    <div class="track" style:transform="translateX({-at * 100}%)">
+      {#each slides as slide, i (i)}
+        <div class="slide" aria-hidden={i !== at}>
+          <div class="diagram"><ChordDiagram shape={slide.shape} label={slide.label} /></div>
+        </div>
+      {/each}
+    </div>
+  {:else if shape}
     <div class="diagram"><ChordDiagram {shape} {label} {stringNotes} /></div>
   {:else}
     <p class="empty">No shape in this tuning</p>
@@ -53,7 +105,7 @@
   <div class="media-wrap">
     <div class="card-head">
       <h3 class="cs-card__title head-title">{heading}</h3>
-      {#if shape?.midi}
+      {#if current?.midi}
         <button
           type="button"
           class="play"
@@ -66,9 +118,43 @@
       {/if}
     </div>
     {#if href}
-      <a class="cs-card__media chord-media" {href} aria-label="{pretty}, all positions">{@render media()}</a>
+      <a
+        class="cs-card__media chord-media"
+        class:swipeable={hasSlides}
+        {href}
+        aria-label="{pretty}, all positions"
+        draggable="false"
+        onpointerdown={pointerDown}
+        onpointerup={pointerUp}
+        onpointercancel={() => (startX = null)}
+        onclick={swallowSwipeClick}>{@render media()}</a>
     {:else}
-      <div class="cs-card__media chord-media">{@render media()}</div>
+      <div
+        class="cs-card__media chord-media"
+        class:swipeable={hasSlides}
+        onpointerdown={pointerDown}
+        onpointerup={pointerUp}
+        onpointercancel={() => (startX = null)}>
+        {@render media()}
+      </div>
+    {/if}
+    {#if hasSlides}
+      <div class="card-foot">
+        <span class="chip" class:triad={at > 0} aria-live="polite">{slides[at].chip}</span>
+        <div class="steps">
+          <button type="button" class="step" aria-label="Previous shape" disabled={at === 0} onclick={() => step(-1)}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
+          </button>
+          <button
+            type="button"
+            class="step"
+            aria-label="Next shape"
+            disabled={at === slides.length - 1}
+            onclick={() => step(1)}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5" /></svg>
+          </button>
+        </div>
+      </div>
     {/if}
   </div>
   {#if eyebrow}<p class="cs-card__eyebrow eyebrow">{eyebrow}</p>{/if}
@@ -210,6 +296,114 @@
   .diagram {
     width: 62%;
     transition: transform 0.2s ease;
+  }
+
+  /* Carousel: the track slides one well-width per shape. */
+  .swipeable {
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  .track {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .slide {
+    flex: 0 0 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Chip and arrows along the bottom of the well. Like the header, it lets
+     clicks through to the diagram link everywhere but its buttons. */
+  .card-foot {
+    position: absolute;
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: var(--space-3);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    pointer-events: none;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .chip.triad {
+    border-color: transparent;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+
+  .steps {
+    display: flex;
+    gap: 6px;
+  }
+
+  .step {
+    pointer-events: auto;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .step svg {
+    width: 12px;
+    height: 12px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .step:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
+
+  .step:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .step:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .track {
+      transition: none;
+    }
   }
 
   .empty {

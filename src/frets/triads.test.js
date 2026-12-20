@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Note } from 'tonal';
-import { triadInversions, triadFor, degreeLabel, stringSets } from './triads.js';
+import { triadInversions, triadFor, degreeLabel, stringSets, commonTriads } from './triads.js';
 
 const STANDARD = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
 
@@ -68,5 +68,32 @@ describe('triadInversions', () => {
 
   it('is empty for chords that are not triads', () => {
     expect(triadInversions('C#m7')).toEqual([]);
+  });
+});
+
+describe('commonTriads', () => {
+  it('lists strings 3–1 then 4–2, each set walking up the neck', () => {
+    const list = commonTriads('Am');
+    expect(list.map((t) => t.set)).toEqual([...Array(3).fill('Strings 3–1'), ...Array(3).fill('Strings 4–2')]);
+    for (const set of ['Strings 3–1', 'Strings 4–2']) {
+      const frets = list.filter((t) => t.set === set).map((t) => t.shape.lowestFret);
+      expect(frets).toEqual([...frets].sort((a, b) => a - b));
+      expect(new Set(list.filter((t) => t.set === set).map((t) => t.inversion))).toEqual(new Set(['root', 'first', 'second']));
+    }
+  });
+
+  it('labels each shape with its string set and inversion', () => {
+    const [first] = commonTriads('Am');
+    expect(first.chip).toBe('3–1 · Root');
+    expect(first.title).toBe('Strings 3–1, root position');
+    expect(first.shape.midi.map((m) => Note.pitchClass(Note.fromMidi(m)))).toEqual(['A', 'C', 'E']);
+  });
+
+  it('takes other string sets', () => {
+    expect(new Set(commonTriads('C', ['Strings 5–3']).map((t) => t.set))).toEqual(new Set(['Strings 5–3']));
+  });
+
+  it('gives nothing for chords that are not plain triads', () => {
+    expect(commonTriads('C7')).toEqual([]);
   });
 });

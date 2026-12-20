@@ -146,3 +146,34 @@ export function triadInversions(chordName, tuning = STANDARD) {
       .filter(({ shape }) => shape !== null)
   }));
 }
+
+const INVERSION_CHIP = { root: 'Root', first: '1st inv', second: '2nd inv' };
+
+/**
+ * The triads most often swapped in for a chord: every inversion on the given
+ * string sets (strings 3–1 and 4–2 by default), one set after another, each
+ * set ordered from the lowest shape on the neck up.
+ *
+ * @param {string} chordName - e.g. "Am"
+ * @param {string[]} [sets] - string-set labels as stringSets() names them
+ * @param {string[]} [tuning] - low string first
+ * @returns {{ set: string, inversion: string, title: string, chip: string, shape: Object }[]}
+ */
+export function commonTriads(chordName, sets = ['Strings 3–1', 'Strings 4–2'], tuning = STANDARD) {
+  const groups = triadInversions(chordName, tuning);
+  return sets.flatMap((set) =>
+    groups
+      .flatMap((group) =>
+        group.shapes
+          .filter((entry) => entry.set === set)
+          .map(({ shape }) => ({
+            set,
+            inversion: group.id,
+            title: `${set}, ${group.title.toLowerCase()}`,
+            chip: `${set.replace('Strings ', '')} · ${INVERSION_CHIP[group.id]}`,
+            shape
+          }))
+      )
+      .sort((a, b) => a.shape.lowestFret - b.shape.lowestFret)
+  );
+}
