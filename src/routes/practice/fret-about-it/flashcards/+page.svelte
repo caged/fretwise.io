@@ -184,7 +184,7 @@
       <ol class="slots" style="--n: {card.notes.length}" aria-label="{filled.length} of {card.notes.length} notes">
         {#each card.notes as note, i (i)}
           <li class="slot" class:is-filled={i < filled.length || revealed} class:is-now={!done && i === filled.length}>
-            {#if i < filled.length || revealed}{prettyName(note)}{:else if card.degrees}{@const d = card.degrees[i]}<span class="degree" aria-label="scale degree {d}">{d.slice(0, -1)}<span class="caret">{d.slice(-1)}</span></span>{/if}
+            {#if i < filled.length || revealed}{prettyName(note)}{:else if card.degrees}<span class="degree" aria-label="degree {card.degrees[i]}">{card.degrees[i]}</span>{/if}
           </li>
         {/each}
       </ol>
@@ -326,24 +326,11 @@
 
   .degree {
     color: var(--line-strong);
-    font-weight: 500;
-  }
-
-  /* Scale-degree notation: a caret over the number (1̂ ♭3̂ 5̂). */
-  .caret {
-    position: relative;
-    display: inline-block;
-  }
-
-  .caret::before {
-    content: "^";
-    position: absolute;
-    left: 50%;
-    top: -0.32em;
-    transform: translateX(-50%);
     font-size: 0.8em;
-    line-height: 1;
+    font-weight: 500;
+    white-space: nowrap;
   }
+
 
   .slot.is-filled {
     background: var(--surface-inverse);

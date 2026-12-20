@@ -236,12 +236,12 @@ export const DECKS = [
   { id: "chords", title: "Triads", blurb: "Major and minor triads" },
 ];
 
-/** Degree labels for each empty box, as measured from the root. */
+/** Degree labels for each empty box, in Roman numerals measured from the root. */
 export const DEGREES = {
-  major: ["1", "2", "3", "4", "5", "6", "7"],
-  minor: ["1", "2", "♭3", "4", "5", "♭6", "♭7"],
-  triad: ["1", "3", "5"],
-  minorTriad: ["1", "♭3", "5"],
+  major: ["I", "II", "III", "IV", "V", "VI", "VII"],
+  minor: ["I", "II", "♭III", "IV", "V", "♭VI", "♭VII"],
+  triad: ["I", "III", "V"],
+  minorTriad: ["I", "♭III", "V"],
 };
 
 const TRIAD_ROOTS = ["C", "C#", "Db", "D", "Eb", "E", "F", "F#", "Gb", "G", "Ab", "A", "Bb", "B"];
