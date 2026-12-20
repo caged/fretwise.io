@@ -228,20 +228,28 @@ export function randomQuestion({ random = Math.random, topics, keys } = {}) {
   return nameIt({ topic, key: randomKey(random, keys), random });
 }
 
-// ---- Spell it ----
+// ---- Flashcards: fill in a scale or triad ----
 
-/** The flashcard decks: every card asks the player to spell a set of notes in order. */
+/** The flashcard decks: every card asks the player to fill in a set of notes in order. */
 export const DECKS = [
-  { id: "keys", title: "Notes in a key", blurb: "Spell all 24 major and minor scales" },
-  { id: "chords", title: "Chord spelling", blurb: "Spell major, minor and diminished triads" },
+  { id: "keys", title: "Notes in a key", blurb: "All 24 major and minor scales" },
+  { id: "chords", title: "Triads", blurb: "Major and minor triads" },
 ];
+
+/** Degree labels for each empty box, as measured from the root. */
+export const DEGREES = {
+  major: ["1", "2", "3", "4", "5", "6", "7"],
+  minor: ["1", "2", "♭3", "4", "5", "♭6", "♭7"],
+  triad: ["1", "3", "5"],
+  minorTriad: ["1", "♭3", "5"],
+};
 
 const TRIAD_ROOTS = ["C", "C#", "Db", "D", "Eb", "E", "F", "F#", "Gb", "G", "Ab", "A", "Bb", "B"];
 
-/** Every card in a deck: { id, prompt, notes }. */
+/** Every card in a deck: { id, prompt, notes, degrees }. */
 export function deckCards(deckId) {
   if (deckId === "keys") {
-    return KEYS.map((key) => ({ id: `keys:${key.id}`, keyId: key.id, prompt: `Spell ${keyLabel(key)}`, notes: keyInfo(key).notes }));
+    return KEYS.map((key) => ({ id: `keys:${key.id}`, keyId: key.id, prompt: `${keyLabel(key)} scale`, notes: keyInfo(key).notes, degrees: DEGREES[key.scale] }));
   }
   const cards = [];
   for (const root of TRIAD_ROOTS) {
@@ -252,7 +260,7 @@ export function deckCards(deckId) {
       const notes = Chord.get(root + suffix).notes;
       // Skip chords spelled with double sharps or flats (D♭m, G♭m).
       if (notes.some((n) => /##|bb/.test(n))) continue;
-      cards.push({ id: `chords:${root}${suffix}`, prompt: `Spell ${prettyName(root)}${suffix ? "m" : ""}`, notes, word });
+      cards.push({ id: `chords:${root}${suffix}`, prompt: `${prettyName(root)} ${word} triad`, notes, word, degrees: suffix ? DEGREES.minorTriad : DEGREES.triad });
     }
   }
   return cards;

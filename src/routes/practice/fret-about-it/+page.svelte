@@ -61,7 +61,7 @@
         <a class="mode" href="/practice/fret-about-it/flashcards">
           <svg aria-hidden="true" viewBox="0 0 48 48" width="48" height="48"><rect x="10" y="6" width="30" height="36" rx="5" fill="var(--surface-subtle)" stroke="var(--line-strong)" stroke-width="1.5" /><rect x="5" y="10" width="30" height="34" rx="5" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5" /><text x="20" y="32" text-anchor="middle" fill="var(--ink)" font-family="var(--font-display)" font-size="15" font-weight="700">vi</text></svg>
           <span class="name">Flashcards</span>
-          <span class="blurb">Spell scales and chords on the note pad. Cards you miss come back sooner.</span>
+          <span class="blurb">Fill in scales and triads on the note pad. Cards you miss come back sooner.</span>
           <span class="meta">{due ? `${due} cards due today` : "All caught up"}</span>
         </a>
         <a class="mode" href="/practice/fret-about-it/match">

@@ -1,6 +1,6 @@
 <script>
   /**
-   * Flashcards (Spell it): spell a scale or a chord, note by note, on a
+   * Flashcards: fill in a scale or a triad, note by note, on a
    * 12-note pad. A note spelled the other way (G♭ for F♯) counts, and the
    * card shows the key's own spelling. Cards answered without a slip wait
    * 1, 3, then 7 days; a missed card comes back within 3 cards.
@@ -184,7 +184,7 @@
       <ol class="slots" style="--n: {card.notes.length}" aria-label="{filled.length} of {card.notes.length} notes">
         {#each card.notes as note, i (i)}
           <li class="slot" class:is-filled={i < filled.length || revealed} class:is-now={!done && i === filled.length}>
-            {#if i < filled.length || revealed}{prettyName(note)}{/if}
+            {#if i < filled.length || revealed}{prettyName(note)}{:else if card.degrees}{@const d = card.degrees[i]}<span class="degree" aria-label="scale degree {d}">{d.slice(0, -1)}<span class="caret">{d.slice(-1)}</span></span>{/if}
           </li>
         {/each}
       </ol>
@@ -193,7 +193,7 @@
         {#if flash && !flash.right && !done}
           Not {prettyName(flash.note)}.
         {:else if flash?.respelled}
-          Right. This {card.keyId ? "key" : "chord"} spells it {prettyName(flash.spelled)}.
+          Right. This {card.keyId ? "key" : "triad"} spells it {prettyName(flash.spelled)}.
         {:else if done && revealed}
           Here it is. This card comes back within 3 cards.
         {:else if done && slipped}
@@ -322,6 +322,27 @@
     font-size: 26px;
     font-weight: 600;
     color: var(--ink);
+  }
+
+  .degree {
+    color: var(--line-strong);
+    font-weight: 500;
+  }
+
+  /* Scale-degree notation: a caret over the number (1̂ ♭3̂ 5̂). */
+  .caret {
+    position: relative;
+    display: inline-block;
+  }
+
+  .caret::before {
+    content: "^";
+    position: absolute;
+    left: 50%;
+    top: -0.32em;
+    transform: translateX(-50%);
+    font-size: 0.8em;
+    line-height: 1;
   }
 
   .slot.is-filled {

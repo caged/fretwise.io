@@ -121,7 +121,7 @@ describe("deckCards", () => {
 
   it("spells triads and leaves out ones that need double flats", () => {
     const cards = deckCards("chords");
-    expect(cards.find((c) => c.prompt === "Spell F♯m").notes).toEqual(["F#", "A", "C#"]);
+    expect(cards.find((c) => c.prompt === "F♯ minor triad").notes).toEqual(["F#", "A", "C#"]);
     expect(cards.some((c) => c.notes.some((n) => /bb|##/.test(n)))).toBe(false);
   });
 });
