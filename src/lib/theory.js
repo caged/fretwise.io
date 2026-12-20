@@ -360,6 +360,30 @@ export function stringNotes(position, tuning, chordNotes = []) {
 }
 
 /**
+ * A copy of a shape whose dots name their notes (A, C, E) instead of fingers
+ * or degrees. Every sounding string gets its own dot, open strings too, with
+ * the chord's root in ink and its other notes in the accent colour, so a
+ * barre is drawn as separate dots.
+ *
+ * @param {Object} shape - svguitar-format position, as ChordDiagram draws it
+ * @param {string[]} tuning - low string first
+ * @param {string} chordName - e.g. "Am"
+ */
+export function withNoteLabels(shape, tuning, chordName) {
+  if (!shape) return shape;
+  const chord = tonalChord(chordName);
+  const notes = stringNotes(shape, tuning, chord.notes);
+  if (notes.length === 0) return shape;
+  const rootChroma = Note.get(chord.tonic ?? "").chroma;
+  return {
+    ...shape,
+    barres: [],
+    labels: notes.map((n) => (n ? prettyName(n) : null)),
+    roles: notes.map((n) => (n ? (Note.get(n).chroma === rootChroma ? "root" : "chord") : null)),
+  };
+}
+
+/**
  * Major and natural-minor keys whose diatonic triads or seventh chords include
  * the chord, with the degree it sits on. The key where the chord is the tonic
  * comes first, then its relative key, then other major keys, then minor.

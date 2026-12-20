@@ -23,6 +23,7 @@
     scaleTriads,
     diminishedLast,
     tuningPhrase,
+    withNoteLabels,
   } from "$lib/theory.js";
 
   const SCALES = [
@@ -124,14 +125,36 @@
 
   const triads = $derived(diminishedLast(scaleTriads(scaleObj)));
 
+  // The Notes switch over the chord cards names each dot's note instead of
+  // its finger or degree. The choice is kept for the next visit.
+  const NOTES_STORE = "fretwise.chordNotes";
+  let showNotes = $state(
+    (() => {
+      try {
+        return localStorage.getItem(NOTES_STORE) === "1";
+      } catch {
+        return false;
+      }
+    })(),
+  );
+
+  $effect(() => {
+    try {
+      localStorage.setItem(NOTES_STORE, showNotes ? "1" : "0");
+    } catch {
+      // Storage can be off (private mode); the switch still works for this visit.
+    }
+  });
+
   // Each chord card swipes from its open shape to the triads on strings 3–1
   // and 4–2, for playing the key's chords as triads instead.
   const chordCards = $derived(
     triads.map((triad) => {
-      const shape = getChordVariations(triad.name, standardNotes)?.positions?.[0] ?? null;
+      const label = (s) => (showNotes ? withNoteLabels(s, standardNotes, triad.name) : s);
+      const shape = label(getChordVariations(triad.name, standardNotes)?.positions?.[0] ?? null);
       const pretty = prettyName(triad.name);
       const triadSlides = commonTriads(triad.name).map((t) => ({
-        shape: t.shape,
+        shape: label(t.shape),
         chip: t.chip,
         label: `${pretty} triad, ${t.title.toLowerCase()}`,
       }));
@@ -199,9 +222,15 @@
 
 {#if triads.length > 0}
   <section class="fw-section">
-    <SectionHeader
-      title="Chords in {title}"
-      lead="The seven chords built on each note of the scale. Play one to hear it, use the arrows or swipe to see it as a triad, or open it to see every position on the neck." />
+    <div class="chords-head">
+      <SectionHeader
+        title="Chords in {title}"
+        lead="The seven chords built on each note of the scale. Play one to hear it, use the arrows or swipe to see it as a triad, or open it to see every position on the neck." />
+      <label class="notes-switch">
+        <input type="checkbox" class="fw-switch" bind:checked={showNotes} />
+        Show notes
+      </label>
+    </div>
     <div class="fw-card-grid">
       {#each chordCards as { triad, shape, slides }, i (triad.name)}
         <ChordCard
@@ -259,5 +288,32 @@
   .swatch {
     width: 14px;
     height: 14px;
+  }
+
+  /* The Notes switch sits level with the section title, on its right. */
+  .chords-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-8);
+  }
+
+  .chords-head > :global(:first-child) {
+    flex: 1 1 480px;
+    min-width: 0;
+  }
+
+  .notes-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+    white-space: nowrap;
   }
 </style>
