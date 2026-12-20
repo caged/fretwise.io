@@ -13,7 +13,7 @@
   import ModePicker from "$lib/practice/fret/ModePicker.svelte";
   import { isTyping } from "$lib/practice/keys.js";
   import { prettyName } from "$lib/theory.js";
-  import { DECKS, PAD, checkNote, deckCards, keyById } from "$lib/practice/fret/questions.js";
+  import { DECKS, PAD, ROOTS, checkNote, deckCards, keyById } from "$lib/practice/fret/questions.js";
   import { dueCards, load, record, requeue, save, schedule, played } from "$lib/practice/fret/progress.js";
 
   const { player } = getContext("app");
@@ -37,6 +37,21 @@
   const done = $derived(card && (filled.length === card.notes.length || revealed));
   const deckTitle = $derived(deckId === "all" ? "All due" : DECKS.find((d) => d.id === deckId).title);
 
+  /** "all" or "natural": whether triads on sharp and flat roots come up. Kept with progress. */
+  const roots = $derived(progress.roots ?? "all");
+  const hasTriads = $derived(deckId === "all" || deckId === "chords");
+  const rootGroups = $derived([
+    {
+      options: ROOTS,
+      selected: roots,
+      onselect: (id) => {
+        progress = { ...progress, roots: id };
+        save(progress);
+        deal();
+      },
+    },
+  ]);
+
   const deckGroups = $derived([
     {
       options: [{ id: "all", title: "All due" }, ...DECKS.map((d) => ({ id: d.id, title: d.title, sub: d.blurb }))],
@@ -49,7 +64,8 @@
   ]);
 
   function cardsFor(id) {
-    return id === "all" ? DECKS.flatMap((d) => deckCards(d.id)) : deckCards(id);
+    const options = { roots };
+    return id === "all" ? DECKS.flatMap((d) => deckCards(d.id, options)) : deckCards(id, options);
   }
 
   function shuffle(list) {
@@ -148,6 +164,8 @@
     progress = load();
     const deck = new URLSearchParams(window.location.search).get("deck");
     if (DECKS.some((d) => d.id === deck)) deckId = deck;
+    const rootsParam = new URLSearchParams(window.location.search).get("roots");
+    if (ROOTS.some((r) => r.id === rootsParam)) progress = { ...progress, roots: rootsParam };
     deal();
   });
 
@@ -164,6 +182,9 @@
   <DiceButton label="Shuffle a random deck" onroll={reroll} />
   <ModePicker mode="flashcards" />
   <Picker label="Deck" value={deckTitle} groups={deckGroups} />
+  {#if hasTriads}
+    <Picker label="Triad roots" value={roots === "natural" ? "Natural only" : "All"} groups={rootGroups} />
+  {/if}
 </TopBar>
 
 <main class="stage">

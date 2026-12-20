@@ -124,6 +124,14 @@ describe("deckCards", () => {
     expect(cards.find((c) => c.prompt === "F♯ minor triad").notes).toEqual(["F#", "A", "C#"]);
     expect(cards.some((c) => c.notes.some((n) => /bb|##/.test(n)))).toBe(false);
   });
+
+  it("can leave out triads on sharp and flat roots", () => {
+    const cards = deckCards("chords", { roots: "natural" });
+    expect(cards).toHaveLength(14);
+    expect(cards.map((c) => c.prompt)).toContain("D major triad");
+    expect(cards.some((c) => /[♯♭]/.test(c.prompt))).toBe(false);
+    expect(deckCards("keys", { roots: "natural" })).toHaveLength(24);
+  });
 });
 
 describe("checkNote", () => {

@@ -246,13 +246,22 @@ export const DEGREES = {
 
 const TRIAD_ROOTS = ["C", "C#", "Db", "D", "Eb", "E", "F", "F#", "Gb", "G", "Ab", "A", "Bb", "B"];
 
-/** Every card in a deck: { id, prompt, notes, degrees }. */
-export function deckCards(deckId) {
+/** Triad root choices: every root, or only the seven with no sharp or flat. */
+export const ROOTS = [
+  { id: "all", title: "All roots" },
+  { id: "natural", title: "Natural roots only", sub: "C D E F G A B, no sharp or flat roots" },
+];
+
+/**
+ * Every card in a deck: { id, prompt, notes, degrees }. With
+ * `roots: "natural"`, triads on sharp and flat roots are left out (scales stay).
+ */
+export function deckCards(deckId, { roots = "all" } = {}) {
   if (deckId === "keys") {
     return KEYS.map((key) => ({ id: `keys:${key.id}`, keyId: key.id, prompt: `${keyLabel(key)} scale`, notes: keyInfo(key).notes, degrees: DEGREES[key.scale] }));
   }
   const cards = [];
-  for (const root of TRIAD_ROOTS) {
+  for (const root of roots === "natural" ? TRIAD_ROOTS.filter((r) => r.length === 1) : TRIAD_ROOTS) {
     for (const [suffix, word] of [
       ["", "major"],
       ["m", "minor"],
