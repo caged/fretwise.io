@@ -1,6 +1,5 @@
 <script>
   import { getContext } from "svelte";
-  import Button from "./Button.svelte";
   import ChordDiagram from "./ChordDiagram.svelte";
   import { prettyName } from "../theory.js";
   import { pressHold } from "../pressHold.js";
@@ -8,9 +7,9 @@
   /**
    * A FeatureCard holding one chord shape. The media well has a header row,
    * the card's title on the left and a play icon on the right, over the
-   * diagram. Below come the eyebrow, a description line and a Positions link.
+   * diagram. Below come the eyebrow and a description line.
    *
-   * `href` links the diagram and adds a "Positions" link; leave it out on the
+   * `href` links the diagram to the chord's page; leave it out on the
    * chord's own page. `tone="gold"` marks the one card to look at first.
    *
    * `slides` (two or more of `{ shape, chip, label }`) turns the well into a
@@ -181,11 +180,6 @@
   </div>
   {#if eyebrow}<p class="cs-card__eyebrow eyebrow">{eyebrow}</p>{/if}
   {#if children}<p class="cs-card__desc">{@render children()}</p>{/if}
-  {#if href}
-    <div class="actions">
-      <Button variant="link" {href}>Positions</Button>
-    </div>
-  {/if}
 </article>
 
 <style>
@@ -435,12 +429,5 @@
     font-size: 14px;
     line-height: 20px;
     color: var(--ink-muted);
-  }
-
-  .actions {
-    display: flex;
-    gap: var(--space-4);
-    align-items: center;
-    flex-wrap: wrap;
   }
 </style>
