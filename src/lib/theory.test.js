@@ -14,6 +14,7 @@ import {
   positionsPhrase,
   spellMidi,
   stringNotes,
+  withNoteLabels,
   keysForChord,
   rootSpelling,
   tuningPhrase
@@ -202,5 +203,28 @@ describe('small helpers', () => {
   it('words tunings', () => {
     expect(tuningPhrase('Standard')).toBe('standard tuning');
     expect(tuningPhrase('Drop D')).toBe('Drop D tuning');
+  });
+});
+
+describe('withNoteLabels', () => {
+  const STD = ['E2', 'A2', 'D3', 'G3', 'B3', 'E4'];
+  const am = { fingers: [[6, 'x'], [5, 0], [4, 2], [3, 2], [2, 1], [1, 0]], barres: [], position: 1 };
+
+  it('names each sounding string, root in ink and the rest as chord tones', () => {
+    const shape = withNoteLabels(am, STD, 'Am');
+    expect(shape.labels).toEqual([null, 'A', 'E', 'A', 'C', 'E']);
+    expect(shape.roles).toEqual([null, 'root', 'chord', 'root', 'chord', 'chord']);
+  });
+
+  it('draws a barre as separate dots, spelled the way the chord spells them', () => {
+    const fSharp = { fingers: [[6, 1], [5, 3], [4, 3], [3, 2], [2, 1], [1, 1]], barres: [{ fromString: 6, toString: 1, fret: 1 }], position: 2 };
+    const shape = withNoteLabels(fSharp, STD, 'F#');
+    expect(shape.barres).toEqual([]);
+    expect(shape.labels).toEqual(['F♯', 'C♯', 'F♯', 'A♯', 'C♯', 'F♯']);
+  });
+
+  it('leaves the shape alone when it has none or the tuning does not fit', () => {
+    expect(withNoteLabels(null, STD, 'Am')).toBeNull();
+    expect(withNoteLabels(am, ['B1', ...STD], 'Am')).toBe(am);
   });
 });
