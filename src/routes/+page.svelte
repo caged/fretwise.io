@@ -5,6 +5,7 @@
   import { replaceQuery } from "$lib/url.js";
   import frets from "../frets";
   import { getChordVariations } from "$frets/chordFingerings.js";
+  import { commonTriads } from "$frets/triads.js";
   import { cagedPositionMapping } from "$frets/system/patterns.js";
   import { oneBox } from "$frets/utils.js";
   import FretBoard, { cellKey } from "$lib/FretBoard.svelte";
@@ -122,6 +123,25 @@
   let activeCell = $state(null);
 
   const triads = $derived(diminishedLast(scaleTriads(scaleObj)));
+
+  // Each chord card swipes from its open shape to the triads on strings 3–1
+  // and 4–2, for playing the key's chords as triads instead.
+  const chordCards = $derived(
+    triads.map((triad) => {
+      const shape = getChordVariations(triad.name, standardNotes)?.positions?.[0] ?? null;
+      const pretty = prettyName(triad.name);
+      const triadSlides = commonTriads(triad.name).map((t) => ({
+        shape: t.shape,
+        chip: t.chip,
+        label: `${pretty} triad, ${t.title.toLowerCase()}`,
+      }));
+      const slides = shape
+        ? [{ shape, chip: "Open chord", label: `${pretty} chord diagram` }, ...triadSlides]
+        : triadSlides;
+      return { triad, shape, slides };
+    }),
+  );
+
   const title = $derived(`${prettyName(key)} ${scale}`);
 
   const tuningOptions = [...tunings.keys()].map((name) => ({ value: name, label: name }));
@@ -181,12 +201,13 @@
   <section class="fw-section">
     <SectionHeader
       title="Chords in {title}"
-      lead="The seven chords built on each note of the scale. Play one to hear it, or open it to see every position on the neck." />
+      lead="The seven chords built on each note of the scale. Play one to hear it, use the arrows or swipe to see it as a triad, or open it to see every position on the neck." />
     <div class="fw-card-grid">
-      {#each triads as triad, i (triad.name)}
+      {#each chordCards as { triad, shape, slides }, i (triad.name)}
         <ChordCard
           chordName={triad.name}
-          shape={getChordVariations(triad.name, standardNotes)?.positions?.[0] ?? null}
+          {shape}
+          {slides}
           eyebrow="{triad.numeral} · {triad.fn}"
           tone={i === 0 ? "gold" : undefined}
           href="/chords/{encodeURIComponent(triad.name)}">
